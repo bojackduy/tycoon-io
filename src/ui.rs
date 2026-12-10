@@ -157,6 +157,14 @@ pub fn squeeze(text: &str, width: usize) -> String {
     format!("{cut}…")
 }
 
+/// "1 house", "3 houses" (in Vietnamese the noun does not change).
+pub fn houses(count: usize) -> String {
+    match count {
+        1 => tr!("1 nhà", "1 house").to_owned(),
+        n => tr!(format!("{n} nhà"), format!("{n} houses")),
+    }
+}
+
 pub fn put(frame: &mut Frame, area: Rect, dy: u16, line: Line<'_>) {
     if dy < area.height && area.width > 0 {
         frame
@@ -176,7 +184,7 @@ pub fn draw(frame: &mut Frame, app: &App, hits: &mut HitMap) {
         frame.render_widget(
             Paragraph::new(
                 [
-                    "Monopoly",
+                    "tycoon-io",
                     tr!(
                         "Cần cửa sổ ít nhất 40 × 18.",
                         "The window must be at least 40 × 18."
@@ -282,7 +290,7 @@ fn masthead(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(
         Paragraph::new(vec![
             Line::from(vec![
-                highlight(" MONOPOLY ", GOLD),
+                highlight(" TYCOON ", GOLD),
                 Span::styled(
                     if area.width >= 58 {
                         tr!("  Atlantic City / Bàn chơi", "  Atlantic City / Table")
@@ -465,10 +473,7 @@ fn deed_panel(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     } else if title.level() == 5 {
         tr!("1 khách sạn", "1 hotel").to_owned()
     } else if title.level() > 0 {
-        tr!(
-            format!("{} nhà", title.level()),
-            format!("{} houses", title.level())
-        )
+        houses(title.level())
     } else if tile.price > 0 {
         tr!("đất trống", "vacant").to_owned()
     } else {
@@ -557,7 +562,18 @@ fn net_worth(game: &Game, seat: usize) -> i64 {
 
 fn roster(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     let game = &app.game;
-    let inner = panel(frame, area, tr!("Người chơi", "Players"), MINT);
+    // When not everyone fits, the title says so rather than dropping someone silently.
+    let total = game.players.len();
+    let fit = usize::from(area.height.saturating_sub(2));
+    let title = if fit < total {
+        tr!(
+            format!("Người chơi · {fit}/{total} · M xem hết"),
+            format!("Players · {fit} of {total} · M for all")
+        )
+    } else {
+        tr!("Người chơi", "Players").to_owned()
+    };
+    let inner = panel(frame, area, &title, MINT);
     let tall = inner.height > game.players.len() as u16 * 2;
     let step = if tall { 2 } else { 1 };
     let worths: Vec<_> = (0..game.players.len())
@@ -800,19 +816,28 @@ pub fn feed(frame: &mut Frame, inner: Rect, app: &App) {
         .wrap(Wrap { trim: false });
         let width = inner.width.saturating_sub(slide);
         let rows = (text.line_count(width) as u16).min(inner.bottom() - y);
-        let detail = index < 3 && !entry.detail.is_empty() && y + rows < inner.bottom();
-        let height = rows + u16::from(detail);
+        // The detail wraps too, so amounts at the end of it are never cut off.
+        let detail = (index < 3 && !entry.detail.is_empty()).then(|| {
+            Paragraph::new(Line::styled(entry.detail.get(), color(MUTED))).wrap(Wrap { trim: true })
+        });
+        let detail_rows = detail.as_ref().map_or(0, |detail| {
+            (detail.line_count(width.saturating_sub(2)) as u16).min(inner.bottom() - y - rows)
+        });
+        let height = rows + detail_rows;
         if fresh {
             let flash = Rect::new(inner.x.saturating_sub(1), y, inner.width + 2, height);
             surface(frame, flash, mix(hue, FELT, 0.5 + 0.5 * (age / 1.4)));
         }
         frame.render_widget(text, Rect::new(inner.x + slide, y, width, rows));
-        if detail {
-            put(
-                frame,
-                Rect::new(inner.x + 2 + slide, y + rows, width.saturating_sub(2), 1),
-                0,
-                Line::styled(entry.detail.get(), color(MUTED)),
+        if let Some(detail) = detail.filter(|_| detail_rows > 0) {
+            frame.render_widget(
+                detail,
+                Rect::new(
+                    inner.x + 2 + slide,
+                    y + rows,
+                    width.saturating_sub(2),
+                    detail_rows,
+                ),
             );
         }
         y += height;
@@ -845,7 +870,21 @@ fn footer_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     } else {
         frame.render_widget(
             Paragraph::new(
-                tr!(" Kéo quân theo đường sáng  ·  Bấm ô để xem đất  ·  Bấm nút để hành động", " Drag your pawn along the lit path  ·  Click a square for its deed  ·  Click a button to act"),
+                // The longest hint that fits, so nothing ends half-way through a word.
+                [
+                    tr!(
+                        " Kéo quân theo đường sáng  ·  Bấm ô để xem đất  ·  Bấm nút để hành động",
+                        " Drag your pawn along the lit path  ·  Click a square for its deed  ·  Click a button to act"
+                    ),
+                    tr!(
+                        " Kéo quân  ·  Bấm ô để xem đất  ·  Bấm nút để hành động",
+                        " Drag your pawn  ·  Click a square for its deed  ·  Click a button"
+                    ),
+                    tr!(" Kéo quân  ·  Bấm ô xem đất", " Drag your pawn  ·  Click a square"),
+                ]
+                .into_iter()
+                .find(|hint| hint.chars().count() <= usize::from(status.width))
+                .unwrap_or(""),
             )
             .style(color(MUTED)),
             status,

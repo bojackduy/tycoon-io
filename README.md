@@ -21,7 +21,7 @@ Use a truecolor terminal with mouse reporting (Ghostty, kitty, WezTerm, iTerm2, 
 
 ## Title menu
 
-The game opens on a title screen: the logo in the eight colour-group colours with a light sweeping across it, a tagline that types itself, the six pawns hopping, and a menu whose entries slide in. **Continue**, **New game**, **Host online game**, **Join online game**, **Settings** (language, sound, volume, animations) and **Rules**. `Esc` in a game brings the menu back.
+The game opens on a title screen: the TYCOON logo in the colour-group colours with a light sweeping across it, a tagline that types itself, the six pawns hopping, and a menu whose entries slide in. **Continue**, **New game**, **Host online game**, **Join online game**, **Settings** (language, sound, volume, animations) and **Rules**. `Esc` in a game brings the menu back.
 
 ![The title screen](assets/terminal-title.png)
 
@@ -43,6 +43,7 @@ You can mortgage, and sell buildings, at any point of your own turn, not only wh
 
 ![Rules in the New game form](assets/terminal-rules.png)
 ![Landing on your own street offers an upgrade](assets/terminal-upgrade.png)
+![Selling a house asks first](assets/terminal-confirm.png)
 
 ## Pop-ups and sound
 

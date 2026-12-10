@@ -1859,7 +1859,7 @@ impl Game {
             self.queue.clear();
             self.note(
                 bi!(tr!(
-                    format!("{} thắng ván Monopoly!", self.players[winner].name()),
+                    format!("{} thắng ván!", self.players[winner].name()),
                     format!("{} wins the game!", self.players[winner].name())
                 )),
                 bi!(""),

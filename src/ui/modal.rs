@@ -163,26 +163,35 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App, modal: &Modal, hits: &mut 
     dim_table(frame, area);
     frame.render_widget(Clear, rect);
     let inner = panel(frame, rect, title, GOLD);
-    let multiline = u16::from(keys.contains('\n') || width < 59);
     let error = app.message.as_deref().or(app.save_error.as_deref());
+    // The key hints keep clear of the close button: they wrap beside it instead
+    // of running underneath.
+    let show_close = inner.width >= 20 && !matches!(modal, Modal::Confirm { .. });
+    let close_label = tr!(" Esc Đóng ", " Esc Close ");
+    let close_w = close_label.chars().count() as u16;
+    let keys_w = if show_close {
+        inner.width.saturating_sub(close_w + 1)
+    } else {
+        inner.width
+    };
+    let lines = pack_hints(keys, usize::from(keys_w));
+    let key_rows = (lines.len() as u16).clamp(1, 3);
+    let hints = Paragraph::new(lines.join("\n")).style(color(MUTED));
     let [content, feedback, footer] = Layout::vertical([
         Constraint::Min(0),
         Constraint::Length(u16::from(error.is_some())),
-        Constraint::Length(1 + multiline),
+        Constraint::Length(key_rows),
     ])
     .areas(inner);
-    frame.render_widget(
-        Paragraph::new(keys)
-            .style(color(MUTED))
-            .wrap(Wrap { trim: true }),
-        footer,
-    );
-    let close = Rect::new(footer.right().saturating_sub(10), footer.y, 10, 1);
-    if footer.width >= 20 && !matches!(modal, Modal::Confirm { .. }) {
-        frame.render_widget(
-            Paragraph::new(highlight(tr!(" Esc Đóng ", " Esc Close "), PAPER)).right_aligned(),
-            close,
+    frame.render_widget(hints, Rect::new(footer.x, footer.y, keys_w, footer.height));
+    if show_close {
+        let close = Rect::new(
+            footer.right().saturating_sub(close_w),
+            footer.bottom().saturating_sub(1),
+            close_w,
+            1,
         );
+        frame.render_widget(Paragraph::new(highlight(close_label, PAPER)), close);
         hits.control(close, Target::Key(crossterm::event::KeyCode::Esc));
     }
     if let Some(error) = error {
@@ -1010,7 +1019,7 @@ fn deed_status(game: &Game, id: Space) -> String {
         0 if BOARD[id].group().is_none() => tr!("đang cho thuê", "renting").into(),
         0 => tr!("đất trống", "vacant").into(),
         5 => tr!("1 khách sạn", "1 hotel").into(),
-        count => tr!(format!("{count} nhà"), format!("{count} houses")),
+        count => super::houses(count),
     }
 }
 
@@ -1328,5 +1337,52 @@ fn lobby(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             .style(bold(GOLD)),
             Rect::new(area.x, y, area.width, 1),
         );
+    }
+}
+
+/// Lays out key hints such as "↑↓ Select  Enter Start" in lines of `width`
+/// columns. Hints are separated by two spaces and never split, so a key is
+/// never left at the end of one line with its meaning on the next.
+fn pack_hints(keys: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![];
+    for row in keys.split('\n') {
+        let mut line = String::new();
+        for hint in row
+            .split("  ")
+            .map(str::trim)
+            .filter(|hint| !hint.is_empty())
+        {
+            let needed =
+                line.chars().count() + if line.is_empty() { 0 } else { 2 } + hint.chars().count();
+            if !line.is_empty() && needed > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push_str("  ");
+            }
+            line.push_str(hint);
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pack_hints;
+
+    #[test]
+    fn key_hints_wrap_between_hints_never_inside_one() {
+        let keys =
+            "↑↓ Select  ←→ Seats / token / rule  Space Human/Bot  N Name\nEnter Start  ·  Esc Back";
+        assert_eq!(
+            pack_hints(keys, 56),
+            [
+                "↑↓ Select  ←→ Seats / token / rule  Space Human/Bot",
+                "N Name",
+                "Enter Start  ·  Esc Back"
+            ]
+        );
+        assert_eq!(pack_hints("Esc Back", 40), ["Esc Back"]);
     }
 }

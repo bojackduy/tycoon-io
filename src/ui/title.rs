@@ -15,7 +15,7 @@ use crate::data::{Group, TOKENS};
 use super::{BACK, FELT, GOLD, INK, MUTED, PAPER, TEXT, art, bold, color, font, pixel, rgb};
 use pixel::mix;
 
-const LOGO: &str = "MONOPOLY";
+const LOGO: &str = "TYCOON";
 const SLAB_W: u16 = 64;
 const POP: u16 = 3;
 

@@ -493,7 +493,7 @@ fn popup_for(game: &Game, event: Event) -> Option<Popup> {
             popup.seat = Some(seat);
             popup.headline = bi!(tr!("CHIẾN THẮNG!", "WINNER!"));
             popup.body = bi!(tr!(
-                format!("{} thắng ván Monopoly!", name(seat)),
+                format!("{} thắng ván!", name(seat)),
                 format!("{} wins the game!", name(seat))
             ));
         }

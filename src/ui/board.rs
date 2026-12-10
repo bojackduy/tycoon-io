@@ -456,7 +456,7 @@ fn center_panel(frame: &mut Frame, area: Rect, app: &App, hovered: Option<Space>
         frame.render_widget(
             Paragraph::new(Line::from(vec![
                 highlight(" A T L A N T I C   C I T Y ", GOLD),
-                Span::styled("  Monopoly", color(MUTED)),
+                Span::styled("  tycoon-io", color(MUTED)),
             ]))
             .centered(),
             Rect::new(area.x, area.y + 2, area.width, 1),
@@ -484,7 +484,7 @@ fn center_panel(frame: &mut Frame, area: Rect, app: &App, hovered: Option<Space>
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             highlight(" A T L A N T I C   C I T Y ", GOLD),
-            Span::styled("  Monopoly", color(MUTED)),
+            Span::styled("  tycoon-io", color(MUTED)),
         ]))
         .centered(),
         Rect::new(area.x, area.y + 1, area.width, 1),
@@ -806,10 +806,7 @@ fn deed_card(frame: &mut Frame, area: Rect, app: &App, id: Space) {
         } else if title.level() == 5 {
             tr!("1 khách sạn", "1 hotel").to_owned()
         } else if title.level() > 0 {
-            tr!(
-                format!("{} nhà", title.level()),
-                format!("{} houses", title.level())
-            )
+            super::houses(title.level())
         } else {
             tile.label().to_owned()
         };

@@ -590,13 +590,14 @@ fn pawns(frame: &mut Frame, geo: &Geo, app: &App, hits: &mut HitMap) {
     for &(seat, x, py) in &placed {
         let hue = tint(app, seat);
         if seat == actor && !matches!(game.phase, Phase::Opening) {
+            // The glow stays inside the ring: it must not paint over the turn card.
             pixel::oval(
                 buf,
                 center,
                 x + 5.0,
-                py + 5.5,
+                py + 6.0,
                 7.5,
-                6.5,
+                6.0,
                 mix(hue, FELT, 0.8 - 0.12 * breath),
             );
         }
@@ -616,6 +617,13 @@ fn pawns(frame: &mut Frame, geo: &Geo, app: &App, hits: &mut HitMap) {
             (((app.fx.seconds() * 3.0).sin() + 1.0) * 0.6).round()
         } else {
             0.0
+        };
+        // Pawns on the bottom row stand right under the turn card, so they bob
+        // down (into their own empty bottom pixel row) instead of up into it.
+        let bob = if side(game.players[seat].pos) == Side::Bottom {
+            -bob
+        } else {
+            bob
         };
         let token = game.players[seat].settings.token;
         art::big_pawn(buf, center, x as i32, (py - bob) as i32, token, 1, false);
@@ -1098,8 +1106,8 @@ fn deed_card(frame: &mut Frame, area: Rect, app: &App, id: Space, hits: &mut Hit
 
 fn footer(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     frame.render_widget(Block::default().style(Style::new().bg(PANEL)), area);
-    put(frame, area, 0, Line::from(highlight(" MONOPOLY ", GOLD)));
-    let mut x = area.x + 12;
+    put(frame, area, 0, Line::from(highlight(" TYCOON ", GOLD)));
+    let mut x = area.x + 10;
     for (label, key) in [
         (tr!("Esc Menu", "Esc Menu"), KeyCode::Esc),
         (tr!("N Mới", "N New"), KeyCode::Char('n')),
@@ -1221,5 +1229,54 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "cut words:\n{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn pawns_on_the_bottom_row_never_cover_the_turn_card() {
+        use crate::game::{Game, Rules, default_settings};
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let mut game = Game::with_rules(
+            default_settings().into_iter().take(3).collect(),
+            Rules::default(),
+        );
+        game.phase = Phase::Roll;
+        game.titles[15].owner = Some(0);
+        let mut app = App::with_audio(
+            game,
+            dir.path().join("s.json"),
+            crate::audio::Audio::new(true),
+            crate::save::Prefs::default(),
+        );
+        app.motion = true;
+        let mut terminal = Terminal::new(TestBackend::new(132, 46)).unwrap();
+        let mut problems = vec![];
+        for pos in 0..=10 {
+            app.game.players[0].pos = pos;
+            for step in 0..5 {
+                // Different moments of the pawn's bob and the glow's breath.
+                app.fx.now = app.fx.clock + Duration::from_millis(step * 260);
+                terminal
+                    .draw(|frame| {
+                        let mut hits = HitMap::default();
+                        draw(frame, frame.area(), &app, &mut hits);
+                    })
+                    .unwrap();
+                let buffer = terminal.backend().buffer().clone();
+                let rows: Vec<String> = (0..46)
+                    .map(|y| {
+                        (0..132)
+                            .map(|x| buffer[(x, y)].symbol().to_owned())
+                            .collect()
+                    })
+                    .collect();
+                for needle in ["▣ Property", "Enter pick"] {
+                    if !rows.iter().any(|row| row.contains(needle)) {
+                        problems.push(format!("pawn on {pos}, frame {step}: {needle:?} covered"));
+                    }
+                }
+            }
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 }
