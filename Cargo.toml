@@ -1,0 +1,18 @@
+[package]
+name = "monopoly"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Atlantic City Monopoly for the terminal"
+
+[dependencies]
+crossterm = "0.29"
+rand = "0.10"
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm_0_29", "unstable-rendered-line-info"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3"
+bincode = { version = "2.0.1", default-features = false, features = ["serde", "std"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
