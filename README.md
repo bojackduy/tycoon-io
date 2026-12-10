@@ -1,12 +1,21 @@
-# Monopoly: Atlantic City
+# tycoon-io
 
-A native Rust terminal edition of the Vietnamese Monopoly game, drawn in pixel art. Play with **2–6 people or bots** on one computer or **online**, with the mouse as the main control: drag your pawn around the board, hover a square to read its deed, and click the turn buttons to play. The interface is in English by default and in Vietnamese with one key (`G`).
+[![CI](https://github.com/bojackduy/tycoon-io/actions/workflows/ci.yml/badge.svg)](https://github.com/bojackduy/tycoon-io/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/tycoon-io)](https://crates.io/crates/tycoon-io)
+[![npm](https://img.shields.io/npm/v/@bojackduy/tycoon-io?label=npm)](https://www.npmjs.com/package/@bojackduy/tycoon-io)
+
+A property-trading board game in your terminal, drawn in pixel art: the classic Atlantic City board with Vietnamese *Cờ tỉ phú* table rules. Play with **2–6 people or bots** on one computer or **online**, with the mouse as the main control: drag your pawn around the board, hover a square to read its deed, and click the turn buttons to play. The interface is in English by default and in Vietnamese with one key (`G`).
+
+## Install
 
 ```sh
-cargo run --release --locked
+npm install -g @bojackduy/tycoon-io   # then run: tycoon-io
+cargo install tycoon-io               # or build it with Rust
 ```
 
-Use a truecolor terminal with mouse reporting (Ghostty, kitty, WezTerm, iTerm2, tmux). From **132×46** the game opens as a tabletop: player cards across the top and a board that fills the screen, with every pawn standing at full size in front of its square. Smaller terminals get the compact layout down to 80×24. Everything is drawn with half blocks (`▀`), so no special font is needed. The game saves after each action to `monopoly.save.json`; use `cargo run --release --locked -- --save other-game.json` for a separate game.
+Or download a binary for Linux (x86_64, arm64), macOS (Intel, Apple silicon) or Windows from the [releases](https://github.com/bojackduy/tycoon-io/releases). Building on Linux needs the ALSA headers for sound: `sudo apt install libasound2-dev pkg-config`.
+
+Use a truecolor terminal with mouse reporting (Ghostty, kitty, WezTerm, iTerm2, Windows Terminal, tmux). From **132×46** the game opens as a tabletop: player cards across the top and a board that fills the screen, with every pawn standing at full size in front of its square. Smaller terminals get the compact layout down to 80×24. Everything is drawn with half blocks (`▀`), so no special font is needed. The game saves after each action to `tycoon-io.save.json` in the working directory; use `tycoon-io --save other-game.json` for a separate game.
 
 ![The tabletop: player cards, a full-size board with houses and hotels, every pawn standing in the ring, dice, actions and the journal in the middle](assets/terminal-board.png)
 
@@ -125,15 +134,15 @@ Every mouse action has a key. Text fields still need the keyboard.
 | `O`, `G` | Settings; switch between English and Vietnamese |
 | `F`, `?`, `Esc`, `Q` | Toggle animation, help, back (or the title menu), and quit |
 
-Command-line options: `--save PATH`, `--lang en|vi`, `--mute`, and `--no-menu` (skip the title screen).
+Command-line options: `--save PATH`, `--lang en|vi`, `--mute`, `--no-menu` (skip the title screen), `--version` and `--help`.
 
 ## Bring an existing browser game
 
 From the old game's browser console, copy `localStorage.getItem("monopoly-atlantic-v1")` to a plain JSON file. Then import it into a new save path:
 
 ```sh
-cargo run --locked -- --import-web browser-game.json --save imported-game.json
-cargo run --locked -- --save imported-game.json
+tycoon-io --import-web browser-game.json --save imported-game.json
+tycoon-io --save imported-game.json
 ```
 
 The import keeps your seats, balances, ownership, decks, journal, and any decision already in progress. It refuses to overwrite an existing save. The original browser game is still available through `index.html`. An imported game keeps the classic rules of the browser version.
@@ -143,7 +152,20 @@ The import keeps your seats, balances, ownership, decks, journal, and any decisi
 The terminal entry point is [`src/main.rs`](src/main.rs). Rules and bot decisions live in [`src/game.rs`](src/game.rs) and [`src/game/`](src/game/); the Ratatui views live in [`src/ui/`](src/ui/), with the half-block renderer in [`src/ui/pixel.rs`](src/ui/pixel.rs) and the sprites in [`src/ui/art.rs`](src/ui/art.rs); animation state and pop-ups are in [`src/app/fx.rs`](src/app/fx.rs) and [`src/ui/popup.rs`](src/ui/popup.rs), the title menu in [`src/ui/title.rs`](src/ui/title.rs), sound in [`src/audio.rs`](src/audio.rs), and pointer handling in [`src/app/pointer.rs`](src/app/pointer.rs). Online play is in [`src/net/`](src/net/): the room logic in [`room.rs`](src/net/room.rs), the WebSocket server and client, and the window's side in [`src/app/online.rs`](src/app/online.rs).
 
 ```sh
+cargo run --release --locked
 cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 node --test rules.test.cjs
 ```
+
+### Releasing
+
+`scripts/release.sh 0.1.1` sets the version in `Cargo.toml`, commits, tags `v0.1.1` and pushes. The [Release workflow](.github/workflows/release.yml) then builds the five binaries, creates the GitHub release with checksums and the commit log, and publishes the crate and the npm package `@bojackduy/tycoon-io`. Run the workflow by hand on a branch to rehearse: everything is built and packaged and nothing is published.
+
+Publishing uses trusted publishing (OIDC), so the repository holds no tokens. crates.io and npm can only trust a workflow for a package that already exists, so the **first** version is published by hand, once:
+
+1. Push the tag (`scripts/release.sh 0.1.0`, or `git tag v0.1.0 && git push origin v0.1.0` when `Cargo.toml` is already at that version). The workflow creates the GitHub release; the crate and npm jobs fail because neither registry knows the package yet.
+2. crates.io: `cargo login`, then `cargo publish`. On the crate's settings page, add a trusted publisher: repository `bojackduy/tycoon-io`, workflow `release.yml`, environment `crates-io`. Create the `crates-io` environment in the repository settings.
+3. npm: download the five archives from the GitHub release into `dist/`, then `scripts/npm-packages.sh 0.1.0 dist npm-packages`, `npm login`, and `npm publish --access public --provenance=false ./npm-packages/tycoon-io`. On npmjs.com, add a trusted publisher for the package: GitHub Actions, `bojackduy/tycoon-io`, workflow `release.yml`.
+
+From then on a tag publishes everything, and a re-run skips what is already published.

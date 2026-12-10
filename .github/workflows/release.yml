@@ -1,0 +1,221 @@
+name: Release
+
+# Push a tag `vX.Y.Z` that matches the version in Cargo.toml (`scripts/release.sh
+# X.Y.Z` does both) and this builds the binaries, creates the GitHub release and
+# publishes the crate and the npm packages.
+#
+# Run it by hand on a branch to rehearse: everything is built and packaged, the npm
+# packages are only listed, and nothing is released. Every job can be re-run after
+# a failure: what is already published is skipped.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  # Stops a mistagged release before anything is built.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      publish: ${{ steps.read.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          set -euo pipefail
+          version="$(grep -m1 '^version = "' Cargo.toml | cut -d'"' -f2)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            if [[ "${GITHUB_REF_NAME}" != "v${version}" ]]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${version}"
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Rehearsal of v${version}: nothing will be published"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: version
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux-aarch64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            platform: osx-x86_64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            platform: osx-aarch64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Install Linux audio dependencies
+        if: startsWith(matrix.os, 'ubuntu-')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config
+
+      - run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Archive the binary
+        shell: bash
+        run: |
+          cd target/${{ matrix.target }}/release
+          cp "${GITHUB_WORKSPACE}/LICENSE" .
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            7z a -tzip "${GITHUB_WORKSPACE}/tycoon-io-${{ matrix.platform }}.zip" tycoon-io.exe LICENSE
+          else
+            tar -czf "${GITHUB_WORKSPACE}/tycoon-io-${{ matrix.platform }}.tar.gz" tycoon-io LICENSE
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: tycoon-io-${{ matrix.platform }}.*
+          if-no-files-found: error
+
+  github-release:
+    needs: [version, build]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the release
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum tycoon-io-* > checksums_sha256.txt)
+          previous="$(git describe --tags --abbrev=0 "${TAG}^" 2> /dev/null || true)"
+          {
+            echo "## Changelog"
+            echo
+            git log --format='- %s (%h)' "${previous:+${previous}..}${TAG}"
+          } > notes.md
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* --title "Release ${TAG}" --notes-file notes.md
+          fi
+
+  publish-crate:
+    needs: [version, github-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # crates.io trusted publishing: register bojackduy/tycoon-io, release.yml and
+    # this environment on the crate after its first (manual) publish; then no
+    # token secret is needed. See "Releasing" in README.md.
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux audio dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Skip a version that is already on crates.io
+        id: check
+        run: |
+          if curl -fsS -A "tycoon-io-release" "https://crates.io/api/v1/crates/tycoon-io/${VERSION}" > /dev/null; then
+            echo "tycoon-io ${VERSION} is already on crates.io; skipping"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: auth
+        if: steps.check.outputs.publish == 'true'
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - if: steps.check.outputs.publish == 'true'
+        run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-npm:
+    needs: [version, build, github-release]
+    # Also runs in a rehearsal, where there is no GitHub release to wait for.
+    if: ${{ !cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.github-release.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # npm trusted publishing (OIDC): no token secret. Register this repository and
+    # `release.yml` as a trusted publisher on npmjs.com after the package's first
+    # (manual) publish. See "Releasing" in README.md.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PUBLISH: ${{ needs.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/setup-node@v4
+        with:
+          # Trusted publishing needs Node 22.14+ and npm 11.5.1+.
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: scripts/npm-packages.sh "${VERSION}" dist npm-packages
+
+      - name: Publish to npm
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISH}" != "true" ]]; then
+            npm pack --dry-run ./npm-packages/tycoon-io
+          elif npm view "@bojackduy/tycoon-io@${VERSION}" version > /dev/null 2>&1; then
+            echo "@bojackduy/tycoon-io@${VERSION} is already published; skipping"
+          else
+            npm publish --access public ./npm-packages/tycoon-io
+          fi

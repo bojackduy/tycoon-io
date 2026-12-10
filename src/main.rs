@@ -24,10 +24,13 @@ use app::{App, HitMap, ROLL_TICK, ROLL_TIME};
 use game::{Game, default_settings};
 
 const FRAME: Duration = Duration::from_millis(33);
+const DEFAULT_SAVE: &str = "tycoon-io.save.json";
+/// The save name from before the game was called tycoon-io.
+const LEGACY_SAVE: &str = "monopoly.save.json";
 const IDLE: Duration = Duration::from_millis(140);
 
 fn main() -> io::Result<()> {
-    const USAGE: &str = "Usage: monopoly [--save PATH] [--lang en|vi] [--mute] [--no-menu]\n       monopoly --import-web WEB.json [--save NEW_PATH]";
+    const USAGE: &str = "Usage: tycoon-io [--save PATH] [--lang en|vi] [--mute] [--no-menu]\n       tycoon-io --import-web WEB.json [--save NEW_PATH]\n       tycoon-io --version";
     let invalid = |msg| io::Error::new(io::ErrorKind::InvalidInput, msg);
     let mut all: Vec<_> = std::env::args_os().skip(1).collect();
     // `--lang en|vi` may appear anywhere; it overrides the language in the save.
@@ -64,8 +67,16 @@ fn main() -> io::Result<()> {
         .is_some_and(|arg| arg == "--help" || arg == "-h")
     {
         println!(
-            "Monopoly: Atlantic City\n{USAGE}\nDefault save: monopoly.save.json in the working directory.\nEnglish is the default language; press G in the game to switch."
+            "tycoon-io {}: a property-trading board game in your terminal\n{USAGE}\nDefault save: {DEFAULT_SAVE} in the working directory.\nEnglish is the default language; press G in the game to switch.",
+            env!("CARGO_PKG_VERSION")
         );
+        return Ok(());
+    }
+    if option
+        .as_deref()
+        .is_some_and(|arg| arg == "--version" || arg == "-V")
+    {
+        println!("tycoon-io {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     let source = if option.as_deref().is_some_and(|arg| arg == "--import-web") {
@@ -79,7 +90,7 @@ fn main() -> io::Result<()> {
         None
     };
     let save_path = match option {
-        None => PathBuf::from("monopoly.save.json"),
+        None => default_save(),
         Some(arg) if arg == "--save" => args
             .next()
             .filter(|path| !path.is_empty())
@@ -93,7 +104,7 @@ fn main() -> io::Result<()> {
     if source.is_none() && (!io::stdin().is_terminal() || !io::stdout().is_terminal()) {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "Run Monopoly in an interactive terminal.",
+            "Run tycoon-io in an interactive terminal.",
         ));
     }
     let _lock = save::claim(&save_path).map_err(|err| {
@@ -266,4 +277,13 @@ impl Drop for MouseCapture {
     fn drop(&mut self) {
         let _ = execute!(io::stdout(), DisableMouseCapture, DisableFocusChange);
     }
+}
+
+/// The save in the working directory; a game saved under the old name carries on.
+fn default_save() -> PathBuf {
+    let current = PathBuf::from(DEFAULT_SAVE);
+    if !current.exists() && PathBuf::from(LEGACY_SAVE).exists() {
+        return PathBuf::from(LEGACY_SAVE);
+    }
+    current
 }

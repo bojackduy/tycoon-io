@@ -149,7 +149,7 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &AtomicBool, key: &str) {
     let _ = stream.set_nodelay(true);
     if !wants_websocket(&stream) {
         // Someone opened the tunnel address in a browser.
-        let body = "Monopoly online room.\nJoin from the game: Join online game, then paste this address.\n";
+        let body = "tycoon-io online room.\nJoin from the game: Join online game, then paste this address.\n";
         let mut stream = stream;
         let _ = stream.read(&mut [0u8; 4096]);
         let _ = write!(

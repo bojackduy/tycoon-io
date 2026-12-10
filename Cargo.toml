@@ -1,9 +1,19 @@
 [package]
-name = "monopoly"
+name = "tycoon-io"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Atlantic City Monopoly for the terminal"
+description = "A property-trading board game in your terminal: pixel art, mouse play, bots and online rooms"
+homepage = "https://github.com/bojackduy/tycoon-io"
+repository = "https://github.com/bojackduy/tycoon-io"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+authors = ["Bojackduy"]
+keywords = ["board-game", "terminal", "tui", "ratatui", "game"]
+categories = ["games", "command-line-interface"]
+# Only what builds the game goes into the crate: the browser edition, specs and
+# screenshots stay in the repository.
+include = ["src/**/*.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
 
 [dependencies]
 crossterm = "0.29"

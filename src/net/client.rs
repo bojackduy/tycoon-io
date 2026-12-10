@@ -110,8 +110,8 @@ fn open(endpoint: &Endpoint) -> Result<Socket, String> {
     }
     let (ws, _) = tungstenite::client_tls(request, stream).map_err(|err| match err {
         tungstenite::HandshakeError::Failure(err) => tr!(
-            format!("Không phải phòng Monopoly: {err}"),
-            format!("Not a Monopoly room: {err}")
+            format!("Không phải phòng tycoon-io: {err}"),
+            format!("Not a tycoon-io room: {err}")
         ),
         tungstenite::HandshakeError::Interrupted(_) => {
             tr!("Bắt tay quá lâu.", "The handshake timed out.").to_owned()

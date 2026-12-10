@@ -1,3 +1,5 @@
 /target/
-/monopoly.save.json
-/monopoly.save.json.lock
+/*.save.json
+/*.save.json.lock
+/npm-packages/
+/dist/
