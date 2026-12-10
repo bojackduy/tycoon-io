@@ -52,7 +52,7 @@ cat > "$out/tycoon-io/package.json" << JSON
   "name": "@bojackduy/tycoon-io",
   "version": "$version",
   "description": "A property-trading board game in your terminal: pixel art, mouse play, bots and online rooms.",
-  "homepage": "$repo",
+  "homepage": "https://bojackduy.github.io/tycoon-io/",
   "bugs": "$repo/issues",
   "bin": {
     "tycoon-io": "bin/tycoon-io.js"

@@ -4,6 +4,8 @@
 [![crates.io](https://img.shields.io/crates/v/tycoon-io)](https://crates.io/crates/tycoon-io)
 [![npm](https://img.shields.io/npm/v/@bojackduy/tycoon-io?label=npm)](https://www.npmjs.com/package/@bojackduy/tycoon-io)
 
+**Website:** [bojackduy.github.io/tycoon-io](https://bojackduy.github.io/tycoon-io/)
+
 A property-trading board game in your terminal, drawn in pixel art: the classic Atlantic City board with Vietnamese *Cờ tỉ phú* table rules. Play with **2–6 people or bots** on one computer or **online**, with the mouse as the main control: drag your pawn around the board, hover a square to read its deed, and click the turn buttons to play. The interface is in English by default and in Vietnamese with one key (`G`).
 
 ## Install
