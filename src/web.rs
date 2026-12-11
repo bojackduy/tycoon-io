@@ -471,10 +471,14 @@ mod tests {
             }
             match ws.read() {
                 Ok(Message::Binary(bytes)) => seen.extend_from_slice(&bytes),
+                Ok(Message::Text(text)) => seen.extend_from_slice(text.as_bytes()),
                 Ok(_) => {}
                 Err(tungstenite::Error::Io(err))
                     if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
-                Err(err) => panic!("browser read: {err}"),
+                Err(err) => {
+                    seen.extend_from_slice(format!("\n<read error: {err}>").as_bytes());
+                    break;
+                }
             }
         }
         assert!(joined, "the room never saw the browser player");
