@@ -61,7 +61,9 @@ pub fn seat_tag(app: &App, seat: Seat) -> Vec<Span<'static>> {
 /// 0..1, a slow breath for things that want attention.
 pub(super) fn pulse(app: &App) -> f32 {
     if app.motion {
-        (app.fx.seconds() * 3.4).sin() * 0.5 + 0.5
+        // Quantized quarters at a slow breath, as in `ui::pulse`.
+        let v = (app.fx.seconds() * 2.2).sin() * 0.5 + 0.5;
+        (v * 4.0).round() / 4.0
     } else {
         0.5
     }
@@ -180,26 +182,13 @@ fn stand_up(
         return;
     }
     let (x, py) = stand_at(player.pos, tile_rect(player.pos), center);
-    let bob = if app.motion {
-        (((app.fx.seconds() * 3.0).sin() + 1.0) * 0.6).round()
-    } else {
-        0.0
-    };
     let buf = frame.buffer_mut();
-    pixel::oval(
-        buf,
-        center,
-        x + 5.0,
-        py + 10.3,
-        4.6 - bob * 0.6,
-        0.9,
-        SHADOW,
-    );
+    pixel::oval(buf, center, x + 5.0, py + 10.3, 4.6, 0.9, SHADOW);
     art::big_pawn(
         buf,
         center,
         x as i32,
-        (py - bob) as i32,
+        py as i32,
         player.settings.token,
         1,
         false,
@@ -524,10 +513,10 @@ pub(super) fn portrait(frame: &mut Frame, area: Rect, app: &App) {
     let player = &game.players[seat];
     let token = player.settings.token;
     let hue = tint(app, seat);
+    // Standing still: the tint and badge already say whose turn it is.
+    // While rolling, a small bounce keeps the card lively.
     let lift = if let Some(roll) = &app.rolling {
-        ((roll.started.elapsed().as_secs_f32() * 14.0).sin().abs() * 4.0).round() as i32
-    } else if app.motion {
-        (((app.fx.seconds() * 2.2).sin() + 1.0) * 0.9).round() as i32
+        ((roll.started.elapsed().as_secs_f32() * 7.0).sin().abs() * 2.0).round() as i32
     } else {
         0
     };

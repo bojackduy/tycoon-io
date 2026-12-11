@@ -117,7 +117,10 @@ pub fn entry_mark(text: &str) -> (&'static str, Color) {
 
 fn pulse(app: &App) -> f32 {
     if app.motion {
-        (app.fx.seconds() * 3.4).sin() * 0.5 + 0.5
+        // Quantized to quarters and slowed: the glow breathes in a few
+        // visible steps instead of changing colour every frame.
+        let v = (app.fx.seconds() * 2.2).sin() * 0.5 + 0.5;
+        (v * 4.0).round() / 4.0
     } else {
         0.5
     }

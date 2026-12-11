@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play tycoon-io in your browser</title>
+<meta name="description" content="Open a host's tunnel address and play tycoon-io right here, in the same room as the terminal players.">
+<meta name="theme-color" content="#101d1e">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
+<style>
+  :root {
+    --bg: #101d1e;
+    --panel: #183033;
+    --field: #203c3e;
+    --ink: #fff4dc;
+    --soft: #cfd9d1;
+    --dim: #82a097;
+    --gold: #f2c477;
+    --mint: #57c27a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--soft);
+    font: 15px/1.55 "Berkeley Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: inherit; }
+  a:hover { color: var(--ink); }
+  header {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 1ch 3ch;
+    padding: .7rem 2ch .4rem;
+  }
+  header .brand { color: var(--ink); font-weight: 800; letter-spacing: .25ch; text-decoration: none; }
+  header h1 { font-size: 1rem; margin: 0; font-weight: 400; color: var(--dim); }
+  form {
+    display: flex; flex-wrap: wrap; gap: 1ch; align-items: stretch;
+    padding: 0 2ch .6rem;
+  }
+  form input {
+    font: inherit; color: var(--ink); background: var(--field);
+    border: 1px solid #2d4a4c; padding: .45rem 1ch; min-width: 0;
+  }
+  form input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+  #address { flex: 1 1 34ch; }
+  #name { flex: 0 1 18ch; width: 18ch; }
+  form button {
+    font: inherit; font-weight: 700; cursor: pointer;
+    color: #101d1e; background: var(--mint); border: 0; padding: .45rem 2ch;
+  }
+  form button:hover { background: var(--gold); }
+  #status { color: var(--dim); padding: 0 2ch .6rem; min-height: 1.55em; }
+  #status.on { color: var(--mint); font-weight: 700; }
+  #status.err { color: #fb9a84; font-weight: 700; }
+  #termwrap {
+    flex: 1; min-height: 0; margin: 0 2ch;
+    border: 3px solid #567471; background: #101d1e; padding: .5rem;
+  }
+  #termwrap .xterm { height: 100%; }
+  footer { color: var(--dim); padding: .7rem 2ch 1rem; max-width: 90ch; }
+  footer code { color: var(--gold); }
+  @media (max-width: 620px) {
+    body { font-size: 14px; }
+    form button { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./">TYCOON.IO</a>
+  <h1>Play in your browser — same room, same game as the terminal players.</h1>
+</header>
+
+<form id="join">
+  <input id="address" type="text" placeholder="Tunnel address from your host, e.g. https://…trycloudflare.com" autocomplete="off" spellcheck="false" aria-label="Host bridge address">
+  <input id="name" type="text" placeholder="Your name (optional)" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your player name">
+  <button id="toggle" type="submit">Connect</button>
+</form>
+<div id="status" role="status">Paste the address your host shared, then Connect. The host runs the game, the web bridge and a tunnel, and sends you the address.</div>
+
+<div id="termwrap" aria-label="Game terminal"></div>
+
+<footer>
+  Host: start an online game in tycoon-io, run <code>tycoon-io --web-bridge --room 127.0.0.1:7878</code> next to it,
+  tunnel port 7879 (for example <code>cloudflared tunnel --url http://localhost:7879</code>), and share the address it prints.
+  Terminal players join that same address with <strong>Join online game</strong>; browser players paste it here.
+  Everything runs on the host's machine — this page only carries the terminal.
+</footer>
+
+<script type="module">
+import { Terminal } from "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/+esm";
+import { FitAddon } from "https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/+esm";
+
+const enc = new TextEncoder();
+const statusEl = document.getElementById("status");
+const addressEl = document.getElementById("address");
+const nameEl = document.getElementById("name");
+const toggleEl = document.getElementById("toggle");
+const formEl = document.getElementById("join");
+
+const term = new Terminal({
+  allowProposedApi: true,
+  cursorBlink: true,
+  cursorStyle: "bar",
+  fontFamily: '"Berkeley Mono","JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace',
+  // 12px at desktop width usually reaches the tabletop layout (132×46).
+  fontSize: innerWidth < 640 ? 11 : 12,
+  lineHeight: 1.0,
+  theme: {
+    background: "#101d1e",
+    foreground: "#cfd9d1",
+    cursor: "#fff4dc",
+    cursorAccent: "#101d1e",
+    selectionBackground: "#2d4a4c",
+  },
+});
+const fit = new FitAddon();
+term.loadAddon(fit);
+term.open(document.getElementById("termwrap"));
+fit.fit();
+term.writeln("tycoon-io in the browser.");
+term.writeln("Paste your host's tunnel address above and press Connect.");
+
+let ws = null;
+const framed = (kind, bytes) => new Uint8Array([kind, ...bytes]);
+
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = cls || "";
+}
+
+function sendResize() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const d = fit.proposeDimensions();
+  if (d) ws.send(framed(1, enc.encode(JSON.stringify({ cols: d.cols, rows: d.rows }))));
+}
+
+term.onData((data) => {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(framed(0, enc.encode(data)));
+});
+term.onBinary((data) => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(framed(0, Uint8Array.from(data, (c) => c.charCodeAt(0))));
+  }
+});
+term.onResize(sendResize);
+addEventListener("resize", () => fit.fit());
+
+// The host's address may arrive as https:// (what tunnels print), a bare
+// hostname, or host:port on a LAN. Only the scheme and the /pty path are
+// added; the bridge relays terminal players at the same address.
+function wsUrl(raw, name) {
+  let a = raw.trim();
+  if (!a) return null;
+  if (/^https:\/\//i.test(a)) a = "wss://" + a.slice(8);
+  else if (/^http:\/\//i.test(a)) a = "ws://" + a.slice(7);
+  else if (!/^wss?:\/\//i.test(a)) {
+    a = (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(a) ? "ws://" : "wss://") + a;
+  }
+  a = a.replace(/\/+$/, "");
+  if (!a.endsWith("/pty")) a += "/pty";
+  if (name) a += "?name=" + encodeURIComponent(name);
+  return a;
+}
+
+function connect() {
+  const url = wsUrl(addressEl.value, nameEl.value.trim());
+  if (!url) {
+    setStatus("Enter the address your host shared first.", "err");
+    addressEl.focus();
+    return;
+  }
+  disconnect(false);
+  setStatus("Connecting to " + url + " …", "");
+  ws = new WebSocket(url);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    setStatus("Connected — you are in the room. Click the terminal and play; the host starts the game when everyone is seated.", "on");
+    toggleEl.textContent = "Disconnect";
+    fit.fit();
+    sendResize();
+    term.focus();
+  };
+  ws.onmessage = (event) => {
+    if (event.data instanceof ArrayBuffer) term.write(new Uint8Array(event.data));
+    else term.write(String(event.data));
+  };
+  ws.onerror = () => setStatus("Could not reach that address. Check it with your host, then try again.", "err");
+  ws.onclose = () => {
+    if (ws) term.writeln("\r\n[disconnected]");
+    ws = null;
+    toggleEl.textContent = "Connect";
+    setStatus("Disconnected.", "");
+  };
+}
+
+function disconnect(announce = true) {
+  if (ws) {
+    const old = ws;
+    ws = null;
+    old.close();
+    if (announce) setStatus("Disconnected.", "");
+  }
+}
+
+formEl.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (ws) disconnect();
+  else connect();
+});
+document.getElementById("termwrap").addEventListener("click", () => term.focus());
+</script>
+</body>
+</html>

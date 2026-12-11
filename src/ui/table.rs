@@ -613,20 +613,8 @@ fn pawns(frame: &mut Frame, geo: &Geo, app: &App, hits: &mut HitMap) {
     }
     for &(seat, x, py) in &placed {
         let active = seat == actor && !matches!(game.phase, Phase::Opening);
-        let bob = if active && app.motion {
-            (((app.fx.seconds() * 3.0).sin() + 1.0) * 0.6).round()
-        } else {
-            0.0
-        };
-        // Pawns on the bottom row stand right under the turn card, so they bob
-        // down (into their own empty bottom pixel row) instead of up into it.
-        let bob = if side(game.players[seat].pos) == Side::Bottom {
-            -bob
-        } else {
-            bob
-        };
         let token = game.players[seat].settings.token;
-        art::big_pawn(buf, center, x as i32, (py - bob) as i32, token, 1, false);
+        art::big_pawn(buf, center, x as i32, py as i32, token, 1, false);
         if active {
             let area = Rect::new(x as u16, (py / 2.0) as u16, 10, 5).intersection(center);
             hits.pawn(game.players[seat].pos, area);

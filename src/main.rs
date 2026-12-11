@@ -7,6 +7,7 @@ mod game;
 mod net;
 mod save;
 mod ui;
+mod web;
 
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
@@ -18,20 +19,26 @@ use crossterm::{
         Event, KeyEventKind,
     },
     execute,
+    terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate},
 };
 
 use app::{App, HitMap, ROLL_TICK, ROLL_TIME};
 use game::{Game, default_settings};
 
 const FRAME: Duration = Duration::from_millis(33);
+/// Poll cadence of an idle board with motion on: the quantized glow changes
+/// only a few times a second, so 75 ms still catches every step.
+const SLOW_FRAME: Duration = Duration::from_millis(75);
 const DEFAULT_SAVE: &str = "tycoon-io.save.json";
 /// The save name from before the game was called tycoon-io.
 const LEGACY_SAVE: &str = "monopoly.save.json";
 const IDLE: Duration = Duration::from_millis(140);
 
 fn main() -> io::Result<()> {
-    const USAGE: &str = "Usage: tycoon-io [--save PATH] [--lang en|vi] [--mute] [--no-menu]\n       tycoon-io --import-web WEB.json [--save NEW_PATH]\n       tycoon-io --version";
-    let invalid = |msg| io::Error::new(io::ErrorKind::InvalidInput, msg);
+    const USAGE: &str = "Usage: tycoon-io [--save PATH] [--lang en|vi] [--mute] [--no-menu] [--join ADDRESS] [--name NAME]\n       tycoon-io --import-web WEB.json [--save NEW_PATH]\n       tycoon-io --web-bridge [--web-port N] [--room ADDRESS]\n       tycoon-io --version";
+    fn invalid(msg: &str) -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidInput, msg.to_owned())
+    }
     let mut all: Vec<_> = std::env::args_os().skip(1).collect();
     // `--lang en|vi` may appear anywhere; it overrides the language in the save.
     let mut lang = None;
@@ -50,6 +57,27 @@ fn main() -> io::Result<()> {
     if let Some(english) = lang {
         lang::set_en(english);
     }
+    // `--join`, `--name`, `--room` and `--web-port` take a value wherever
+    // they appear; `--web-bridge` is a plain switch.
+    let (join_addr, player_name, room_addr, web_port);
+    {
+        let mut take_value = |name: &str| -> io::Result<Option<String>> {
+            let Some(at) = all.iter().position(|arg| arg == name) else {
+                return Ok(None);
+            };
+            let value = all
+                .get(at + 1)
+                .and_then(|value| value.to_str())
+                .map(str::to_owned)
+                .ok_or_else(|| invalid(&format!("{name} requires a value")))?;
+            all.drain(at..at + 2);
+            Ok(Some(value))
+        };
+        join_addr = take_value("--join")?;
+        player_name = take_value("--name")?;
+        room_addr = take_value("--room")?;
+        web_port = take_value("--web-port")?;
+    }
     let mut flag = |name: &str| {
         let found = all.iter().position(|arg| arg == name);
         if let Some(at) = found {
@@ -57,6 +85,7 @@ fn main() -> io::Result<()> {
         }
         found.is_some()
     };
+    let web_bridge = flag("--web-bridge");
     let env = |name: &str| std::env::var_os(name).is_some_and(|value| value != "0");
     let mute = flag("--mute") || env("MONOPOLY_MUTE");
     let no_menu = flag("--no-menu") || env("MONOPOLY_NO_MENU");
@@ -100,6 +129,40 @@ fn main() -> io::Result<()> {
     };
     if args.next().is_some() {
         return Err(invalid(USAGE));
+    }
+    if web_bridge {
+        // The bridge needs no terminal and no save of its own: it spawns a
+        // guest game per browser player and forwards terminal players to
+        // the room. Run it next to a hosted game, then tunnel its port.
+        let port: u16 = match web_port {
+            Some(text) => text
+                .parse()
+                .map_err(|_| invalid(&format!("Bad port: {text}")))?,
+            None => web::DEFAULT_WEB_PORT,
+        };
+        let room = match room_addr {
+            Some(text) => net::url::parse_endpoint(&text).map_err(|err| invalid(&err))?,
+            None => net::url::parse_endpoint(&format!("127.0.0.1:{}", net::server::DEFAULT_PORT))
+                .expect("a local room address"),
+        };
+        let bridge = web::WebBridge::start(port, room.clone(), std::env::current_exe()?)?;
+        tr!(
+            println!(
+                "Web bridge on port {}. Browser players: open the play page and paste this address (tunneled): https://…:{}\nTerminal players join the room through the bridge at the same tunneled address. Room: {}",
+                bridge.port,
+                bridge.port,
+                room.url()
+            ),
+            println!(
+                "Web bridge ở cổng {}. Người chơi web: mở trang chơi và dán địa chỉ này (qua tunnel): https://…:{}\nNgười chơi terminal vào phòng qua bridge ở cùng địa chỉ tunnel. Phòng: {}",
+                bridge.port,
+                bridge.port,
+                room.url()
+            )
+        );
+        loop {
+            std::thread::park();
+        }
     }
     if source.is_none() && (!io::stdin().is_terminal() || !io::stdout().is_terminal()) {
         return Err(io::Error::new(
@@ -174,7 +237,14 @@ fn main() -> io::Result<()> {
         // Write the updated rules at once, not only after the next move.
         app.save();
     }
-    if !no_menu {
+    if let Some(name) = player_name {
+        app.prefs.name = name;
+    }
+    if let Some(address) = join_addr {
+        // Straight into the lobby, as the web bridge's guests start.
+        app.join_online(&address)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidInput, err))?;
+    } else if !no_menu {
         app.open_title();
     }
     let mut terminal = ratatui::try_init().inspect_err(|_| {
@@ -195,7 +265,12 @@ fn main() -> io::Result<()> {
             let networking = app.poll_net();
             let animating = app.tick() || networking;
             let mut hits = HitMap::default();
-            let drawn = terminal.draw(|frame| ui::draw(frame, &app, &mut hits))?;
+            // Present each frame atomically where the terminal supports it,
+            // so a moving pawn or flying dice never tears across the screen.
+            let _ = execute!(io::stdout(), BeginSynchronizedUpdate);
+            let drawn = terminal.draw(|frame| ui::draw(frame, &app, &mut hits));
+            let _ = execute!(io::stdout(), EndSynchronizedUpdate);
+            let drawn = drawn?;
             let fits = ui::fits(drawn.area);
             let now = Instant::now();
             let wait = if let Some(roll) = &app.rolling {
@@ -219,13 +294,19 @@ fn main() -> io::Result<()> {
                 Some((due - now).min(FRAME))
             } else {
                 bot_at = None;
-                // With motion on, the menu, the breathing pawn and the glowing
-                // buttons animate all the time, so frames come at ~30 fps (a
-                // frame takes well under a millisecond to draw). With motion
-                // off nothing moves on its own and the loop mostly sleeps.
+                // Frames come at ~30 fps while something actually animates
+                // (a walk, a pop-up, cash rolling) and on the title screen.
+                // An idle board only breathes in coarse steps, so it polls
+                // slowly and mostly sleeps; with motion off it sleeps longer.
                 Some(
-                    if app.motion || animating || app.pointer.drag.is_some() || app.net.is_some() {
+                    if animating || app.pointer.drag.is_some() || app.net.is_some() {
                         FRAME
+                    } else if app.motion {
+                        if app.title.is_some() {
+                            FRAME
+                        } else {
+                            SLOW_FRAME
+                        }
                     } else {
                         IDLE
                     },

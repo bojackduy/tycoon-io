@@ -72,6 +72,17 @@ One player hosts a room; it runs inside their game as a WebSocket server on port
 
 The host's game is the only true state: every window sends its actions and receives the whole state back after each change, as compact binary frames (bincode). Each action carries a number, so a double click or a resend after a dropped connection counts once. A player who drops keeps their seat: the game reconnects on its own, and a game restarted with the same address takes the same seat back. After three minutes away, a bot plays the seat until they return. Online games do not replace your local save.
 
+### Play in the browser
+
+Friends without a terminal can play in the browser, in the same room as everyone else — no install, at <https://bojackduy.github.io/tycoon-io/play.html>. The host runs one extra command next to their game:
+
+```sh
+tycoon-io --web-bridge --room 127.0.0.1:7878   # add --web-port N if 7879 is busy
+cloudflared tunnel --url http://localhost:7879   # one tunnel for everybody
+```
+
+and sends the tunnel address it prints. Browser players paste it at the play page (with their name); terminal players paste the same address into **Join online game** as usual — the bridge relays them to the room. One tunnel therefore serves both: the bridge forwards terminal players at `/` and gives each browser player its own guest game under a terminal (xterm.js over a PTY), auto-joined to the room and muted. A bridge guest is a full game process on the host's machine, so run the bridge only where you would run the game itself, and share the tunnel address only with your players.
+
 ![The online room](assets/terminal-lobby.png)
 ![A guest's window during an online game](assets/terminal-online.png)
 
@@ -152,7 +163,7 @@ The import keeps your seats, balances, ownership, decks, journal, and any decisi
 
 ## Development
 
-The terminal entry point is [`src/main.rs`](src/main.rs). Rules and bot decisions live in [`src/game.rs`](src/game.rs) and [`src/game/`](src/game/); the Ratatui views live in [`src/ui/`](src/ui/), with the half-block renderer in [`src/ui/pixel.rs`](src/ui/pixel.rs) and the sprites in [`src/ui/art.rs`](src/ui/art.rs); animation state and pop-ups are in [`src/app/fx.rs`](src/app/fx.rs) and [`src/ui/popup.rs`](src/ui/popup.rs), the title menu in [`src/ui/title.rs`](src/ui/title.rs), sound in [`src/audio.rs`](src/audio.rs), and pointer handling in [`src/app/pointer.rs`](src/app/pointer.rs). Online play is in [`src/net/`](src/net/): the room logic in [`room.rs`](src/net/room.rs), the WebSocket server and client, and the window's side in [`src/app/online.rs`](src/app/online.rs).
+The terminal entry point is [`src/main.rs`](src/main.rs). Rules and bot decisions live in [`src/game.rs`](src/game.rs) and [`src/game/`](src/game/); the Ratatui views live in [`src/ui/`](src/ui/), with the half-block renderer in [`src/ui/pixel.rs`](src/ui/pixel.rs) and the sprites in [`src/ui/art.rs`](src/ui/art.rs); animation state and pop-ups are in [`src/app/fx.rs`](src/app/fx.rs) and [`src/ui/popup.rs`](src/ui/popup.rs), the title menu in [`src/ui/title.rs`](src/ui/title.rs), sound in [`src/audio.rs`](src/audio.rs), and pointer handling in [`src/app/pointer.rs`](src/app/pointer.rs). Online play is in [`src/net/`](src/net/): the room logic in [`room.rs`](src/net/room.rs), the WebSocket server and client, and the window's side in [`src/app/online.rs`](src/app/online.rs). The browser bridge (PTY guests for the play page, relay for terminal guests) is [`src/web.rs`](src/web.rs), with the page itself in [`site/play.html`](site/play.html).
 
 ```sh
 cargo run --release --locked

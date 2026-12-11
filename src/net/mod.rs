@@ -2,7 +2,7 @@
 //! the others join it over the LAN or through any public HTTP tunnel.
 
 pub mod client;
-mod io;
+pub(crate) mod io;
 pub mod room;
 pub mod server;
 pub mod url;

@@ -71,9 +71,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     };
     let w = ((f32::from(width) * sx).round() as u16).clamp(2, width + 4);
     let h = ((f32::from(height) * sy).round() as u16).clamp(1, height + 2);
-    // Bad news shakes for half a second.
-    let shake = if !popup.kind.good() && !card && motion && t < 0.6 {
-        ((t * 60.0).sin() * 2.4 * (1.0 - t / 0.6)).round() as i32
+    // Bad news wobbles one column, briefly.
+    let shake = if !popup.kind.good() && !card && motion && t < 0.45 {
+        ((t * 26.0).sin() * 1.2 * (1.0 - t / 0.45)).round() as i32
     } else {
         0
     };
@@ -191,13 +191,7 @@ fn contents(
     );
     let inner = Rect::new(rect.x + 2, rect.y + 3, rect.width - 4, rect.height - 4);
     let buf = frame.buffer_mut();
-    // Icon on the left, bobbing gently.
-    let bob = if app.motion {
-        ((t * 4.0).sin() * 1.2).round() as i32
-    } else {
-        0
-    };
-    let icon_w = icon(buf, inner, popup, app, bob);
+    let icon_w = icon(buf, inner, popup, app, 0);
     let text_x = inner.x + icon_w + 2;
     let text = Rect::new(
         text_x,
