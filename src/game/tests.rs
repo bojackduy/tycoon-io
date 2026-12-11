@@ -724,3 +724,148 @@ fn bots_settle_an_auction_in_a_few_bids() {
     }
     assert!(game.titles[39].owner.is_some());
 }
+
+#[test]
+fn an_opponents_house_does_not_block_my_mortgage_trade_or_sale() {
+    // Default (land-upgrade) rules: each player builds on their own street,
+    // so the opponent's house on Baltic must not freeze my Mediterranean.
+    let mut game = Game::new(default_settings().into_iter().take(3).collect());
+    game.phase = Phase::Roll;
+    own(&mut game, 0, [1]);
+    own(&mut game, 1, [3]);
+    game.titles[3].costs.push(50);
+    assert_eq!(game.assets(1, 0).mortgage, Some(30));
+    assert!(game.tradeable(0).any(|id| id == 1));
+    manage(&mut game, 0, 1, AssetAction::Mortgage);
+    assert!(game.titles[1].mortgaged);
+    assert!(game.is_valid());
+    // Nor does their taller stack block selling my own smaller house.
+    own(&mut game, 0, [6]);
+    game.titles[6].costs.push(50);
+    own(&mut game, 1, [8, 9]);
+    game.titles[8].costs = vec![50, 50];
+    game.titles[9].costs = vec![50, 50];
+    assert!(game.assets(6, 0).sell.is_some());
+    manage(&mut game, 0, 6, AssetAction::Sell);
+    assert_eq!(game.titles[6].level(), 0);
+    assert!(game.is_valid());
+}
+
+#[test]
+fn clearing_a_hotel_sells_only_my_own_buildings() {
+    let mut game = Game::new(default_settings().into_iter().take(3).collect());
+    game.phase = Phase::Roll;
+    own(&mut game, 0, [1, 6]);
+    own(&mut game, 1, [3]);
+    game.titles[1].costs = vec![50; 5];
+    game.titles[3].costs = vec![50];
+    game.titles[6].costs = vec![50];
+    for group in [Group::Pink, Group::Orange, Group::Red] {
+        own(&mut game, 1, group.spaces());
+        for id in group.spaces() {
+            game.titles[id].costs = vec![100; 3];
+        }
+    }
+    assert_eq!(game.inventory().0, 3);
+    assert_eq!(game.assets(1, 0).clear, Some(125));
+    manage(&mut game, 0, 1, AssetAction::Clear);
+    assert_eq!(game.players[0].cash, START_CASH + 125);
+    assert_eq!(game.titles[3].costs, vec![50]);
+    assert!(game.is_valid());
+}
+
+#[test]
+fn the_turn_player_can_manage_while_moving_and_reading_a_card() {
+    let mut game = Game::new(default_settings().into_iter().take(2).collect());
+    own(&mut game, 0, [1, 5]);
+    game.dice = Some([2, 2]);
+    game.phase = Phase::Moving { left: 4 };
+    game.queue.push_back(Task::Restore(Phase::End));
+    assert!(game.assets(1, 0).mortgage.is_some());
+    assert!(game.can_offer(0));
+    manage(&mut game, 0, 1, AssetAction::Mortgage);
+    assert!(game.is_valid());
+    game.players[0].pos = 7;
+    game.decks[0].retain(|&id| id != 0);
+    game.phase = Phase::Card(0);
+    assert!(game.assets(5, 0).mortgage.is_some());
+    manage(&mut game, 0, 5, AssetAction::Mortgage);
+    assert!(game.is_valid());
+}
+
+#[test]
+fn auction_bidders_can_raise_cash_but_not_touch_the_lot() {
+    let mut game = Game::new(default_settings().into_iter().take(3).collect());
+    own(&mut game, 0, [1, 5]);
+    own(&mut game, 2, [11]);
+    game.players[0].pos = 9;
+    game.phase = Phase::Auction(Auction {
+        lot: Lot::Title(9),
+        leader: None,
+        waiting: [0, 1].into(),
+        out: vec![],
+    });
+    game.queue.push_back(Task::Restore(Phase::Purchase(9)));
+    assert!(game.assets(1, 0).mortgage.is_some());
+    assert!(!game.can_offer(0));
+    manage(&mut game, 0, 1, AssetAction::Mortgage);
+    assert!(game.is_valid());
+    // A player who is not in the auction manages nothing.
+    assert!(!game.can_manage(2));
+    assert_eq!(game.assets(11, 2).mortgage, None);
+}
+
+#[test]
+fn building_auction_locks_the_bidders_own_group_tiles() {
+    let mut game = Game::new(default_settings().into_iter().take(3).collect());
+    game.phase = Phase::Roll;
+    own(&mut game, 0, [1, 3, 5]);
+    game.titles[1].costs = vec![50, 50];
+    game.titles[3].costs = vec![50, 50];
+    game.phase = Phase::Auction(Auction {
+        lot: Lot::Building {
+            kind: Building::House,
+            requester: 0,
+            tile: 1,
+            choices: vec![
+                Bidder {
+                    player: 0,
+                    tiles: vec![1, 3],
+                },
+                Bidder {
+                    player: 1,
+                    tiles: vec![6],
+                },
+            ],
+        },
+        leader: None,
+        waiting: [0, 1].into(),
+        out: vec![],
+    });
+    // Selling from the lot's own group would invalidate the auction.
+    assert_eq!(game.assets(1, 0).sell, None);
+    assert_eq!(game.assets(1, 0).mortgage, None);
+    // Other property is fair game for raising a bid.
+    assert!(game.assets(5, 0).mortgage.is_some());
+}
+
+#[test]
+fn trade_parties_can_raise_cash_but_not_on_the_deal_tiles() {
+    let mut game = Game::new(default_settings().into_iter().take(3).collect());
+    own(&mut game, 0, [1, 5, 9]);
+    own(&mut game, 1, [12]);
+    game.titles[9].mortgaged = true;
+    let mut deal = Deal::new(0, 1);
+    deal.left.cash = 10;
+    deal.left.titles = vec![1];
+    game.phase = Phase::Trade(deal);
+    game.queue.push_back(Task::Restore(Phase::End));
+    assert_eq!(game.assets(1, 0).mortgage, None);
+    assert!(game.assets(5, 0).mortgage.is_some());
+    // Redeeming spends cash the pending deal may rely on.
+    assert_eq!(game.assets(9, 0).redeem, None);
+    assert!(!game.can_offer(0));
+    assert!(!game.can_manage(2));
+    manage(&mut game, 0, 5, AssetAction::Mortgage);
+    assert!(game.is_valid());
+}

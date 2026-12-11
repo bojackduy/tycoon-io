@@ -755,7 +755,7 @@ impl App {
         let senders: Vec<Seat> = self
             .game
             .active()
-            .filter(|&id| self.game.can_manage(id) && self.local(id))
+            .filter(|&id| self.game.can_offer(id) && self.local(id))
             .collect();
         match self.modals.last_mut().unwrap() {
             Modal::Setup {
@@ -1109,8 +1109,15 @@ impl App {
             .or_else(|| self.game.active().find(|&id| allowed(id)))
     }
 
+    fn human_offerer(&self, preferred: Option<Seat>) -> Option<Seat> {
+        let allowed = |id: Seat| self.game.can_offer(id) && self.local(id);
+        preferred
+            .filter(|&id| allowed(id))
+            .or_else(|| self.game.active().find(|&id| allowed(id)))
+    }
+
     fn open_trade(&mut self, preferred: Option<Seat>) {
-        if let Some(a) = self.human_manager(preferred.or(Some(self.game.actor())))
+        if let Some(a) = self.human_offerer(preferred.or(Some(self.game.actor())))
             && let Some(b) = self.game.active().find(|&id| id != a)
         {
             self.modals.push(Modal::Trade {

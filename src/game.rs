@@ -531,10 +531,15 @@ impl Game {
             .all(|id| self.titles[id].owner == Some(player))
     }
 
-    fn improved_group(&self, id: Space) -> bool {
-        BOARD[id]
-            .group()
-            .is_some_and(|group| group.spaces().any(|id| self.titles[id].level() > 0))
+    /// Whether `player` has buildings anywhere in `id`'s colour group.
+    /// Under the land-upgrade rule another player may build in the same
+    /// group; their houses must not freeze this player's deeds.
+    fn improved_group(&self, id: Space, player: Seat) -> bool {
+        BOARD[id].group().is_some_and(|group| {
+            group.spaces().any(|other| {
+                self.titles[other].owner == Some(player) && self.titles[other].level() > 0
+            })
+        })
     }
 
     pub fn rent(&self, id: Space, dice: u8, special: bool) -> Money {
@@ -575,8 +580,63 @@ impl Game {
                     true
                 }
                 Phase::Debt(payment) => payment.from == player,
+                Phase::Moving { .. } | Phase::Card(_) | Phase::Utility { .. } => {
+                    player == self.turn
+                }
+                Phase::Transfer { player: owner, .. } => *owner == player,
+                Phase::Auction(auction) => {
+                    auction.waiting.contains(&player)
+                        || auction
+                            .leader
+                            .as_ref()
+                            .is_some_and(|bid| bid.player == player)
+                }
+                Phase::Trade(deal) => player == deal.a || player == deal.b,
                 _ => false,
             }
+    }
+
+    /// Who may offer a trade: the decision points above, plus the turn
+    /// player while moving or reading a card; never mid-auction or while
+    /// another trade is pending.
+    pub fn can_offer(&self, player: Seat) -> bool {
+        self.players.get(player).is_some_and(|p| !p.out)
+            && match &self.phase {
+                Phase::Roll | Phase::Jail | Phase::Purchase(_) | Phase::Upgrade(_) | Phase::End => {
+                    true
+                }
+                Phase::Debt(payment) => payment.from == player,
+                Phase::Moving { .. } | Phase::Card(_) | Phase::Utility { .. } => {
+                    player == self.turn
+                }
+                Phase::Transfer { player: owner, .. } => *owner == player,
+                _ => false,
+            }
+    }
+
+    /// A tile a pending auction, trade or transfer relies on: mortgaging
+    /// or stripping it (or, for a building auction, its group) would
+    /// invalidate the decision in progress.
+    fn locked_tile(&self, id: Space, player: Seat) -> bool {
+        match &self.phase {
+            Phase::Auction(auction) => match &auction.lot {
+                Lot::Title(_) => false,
+                Lot::Building { choices, .. } => {
+                    let group = BOARD[id].group();
+                    group.is_some()
+                        && choices.iter().any(|choice| {
+                            choice.player == player
+                                && choice
+                                    .tiles
+                                    .iter()
+                                    .any(|&tile| BOARD[tile].group() == group)
+                        })
+                }
+            },
+            Phase::Trade(deal) => deal.left.titles.contains(&id) || deal.right.titles.contains(&id),
+            Phase::Transfer { tile, .. } => *tile == id,
+            _ => false,
+        }
     }
 
     fn build_kind(&self, id: Space, player: Seat) -> Option<Building> {
@@ -630,29 +690,53 @@ impl Game {
         let (houses, _) = self.inventory();
         let cash = self.players[player].cash;
         let in_debt = matches!(self.phase, Phase::Debt(_));
+        let locked = self.locked_tile(id, player);
+        // Redeeming spends cash a pending auction or trade may rely on.
+        let settle_phase = !matches!(self.phase, Phase::Auction(_) | Phase::Trade(_));
         let mut assets = Assets {
-            mortgage: (!title.mortgaged && !self.improved_group(id)).then_some(tile.mortgage()),
-            redeem: (!in_debt && title.mortgaged && cash >= tile.redemption())
-                .then_some(tile.redemption()),
+            mortgage: (!title.mortgaged && !locked && !self.improved_group(id, player))
+                .then_some(tile.mortgage()),
+            redeem: (!in_debt
+                && settle_phase
+                && !locked
+                && title.mortgaged
+                && cash >= tile.redemption())
+            .then_some(tile.redemption()),
             ..Assets::default()
         };
         if let Some(group) = tile.group() {
             let level = title.level();
-            if !in_debt && cash >= group.cost() {
+            // Building starts auctions of its own, so it stays on the
+            // classic decision points; everything else follows can_manage.
+            let build_phase = matches!(
+                self.phase,
+                Phase::Roll | Phase::Jail | Phase::Purchase(_) | Phase::Upgrade(_) | Phase::End
+            );
+            if build_phase && !in_debt && cash >= group.cost() {
                 assets.build = self
                     .build_kind(id, player)
                     .filter(|&kind| self.remaining(kind) > 0);
             }
-            if level > 0
+            let own_tiles: Vec<Space> = group
+                .spaces()
+                .filter(|&other| self.titles[other].owner == Some(player))
+                .collect();
+            if !locked
+                && level > 0
                 && (level < 5 || houses >= 4)
-                && group
-                    .spaces()
-                    .all(|other| self.titles[other].level() <= level)
+                && own_tiles
+                    .iter()
+                    .all(|&other| self.titles[other].level() <= level)
             {
                 assets.sell = title.costs.last().map(|cost| cost / 2);
             }
-            if level == 5 && houses < 4 {
-                assets.clear = Some(group.spaces().map(|id| self.titles[id].proceeds()).sum());
+            if !locked && level == 5 && houses < 4 {
+                assets.clear = Some(
+                    own_tiles
+                        .iter()
+                        .map(|&other| self.titles[other].proceeds())
+                        .sum(),
+                );
             }
         }
         assets
@@ -676,7 +760,7 @@ impl Game {
 
     pub fn tradeable(&self, player: Seat) -> impl Iterator<Item = Space> + '_ {
         self.asset_ids(player)
-            .filter(|&id| !self.improved_group(id))
+            .filter(move |&id| !self.improved_group(id, player))
     }
 
     pub fn trade_fees(&self, side: &TradeSide) -> Money {
@@ -688,7 +772,7 @@ impl Game {
     }
 
     pub fn trade_error(&self, deal: &Deal) -> Result<(), &'static str> {
-        if !self.can_manage(deal.a) {
+        if !self.can_offer(deal.a) {
             return Err(tr!(
                 "Chưa thể đề nghị giao dịch.",
                 "You can't offer a trade right now."
@@ -1693,8 +1777,10 @@ impl Game {
             AssetAction::Clear => {
                 let amount = allowed.clear.ok_or(unavailable)?;
                 let group = BOARD[id].group().unwrap();
-                for id in group.spaces() {
-                    self.titles[id].costs.clear();
+                for other in group.spaces() {
+                    if self.titles[other].owner == Some(player) {
+                        self.titles[other].costs.clear();
+                    }
                 }
                 self.transaction(
                     None,
