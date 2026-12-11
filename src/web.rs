@@ -389,12 +389,21 @@ mod tests {
         } else {
             "tycoon-io"
         };
-        // target/<profile>/deps/<test-exe> -> target/<profile>/<binary>
-        let bin = exe
-            .parent()
-            .and_then(|deps| deps.parent())
-            .map(|profile| profile.join(stem))
-            .expect("the game binary next to the test profile");
+        // The plain binary sits in the profile directory, but the test
+        // harness's exact path varies (deps/, build/<crate>-<hash>/…), so
+        // walk up from it looking for a sibling named like the binary —
+        // never the harness itself when it shares the name.
+        let find = |exe: &PathBuf, stem: &str| {
+            let mut dir = exe.parent();
+            while let Some(parent) = dir {
+                let candidate = parent.join(stem);
+                if candidate != *exe && candidate.is_file() {
+                    return Some(candidate);
+                }
+                dir = parent.parent();
+            }
+            None
+        };
         // `cargo test` builds only the test harness, not the plain binary,
         // so build it when missing or older than the sources it must run.
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -403,8 +412,12 @@ mod tests {
             .filter_map(|rel| std::fs::metadata(manifest.join(rel)).ok())
             .filter_map(|meta| meta.modified().ok())
             .max();
-        let stale = match (bin.metadata(), freshest) {
-            (Ok(meta), Some(src)) => meta.modified().ok().is_none_or(|built| built < src),
+        let stale = match (find(&exe, stem), freshest) {
+            (Some(bin), Some(src)) => bin
+                .metadata()
+                .ok()
+                .and_then(|meta| meta.modified().ok())
+                .is_none_or(|built| built < src),
             _ => true,
         };
         if stale {
@@ -420,7 +433,7 @@ mod tests {
                 "building the guest binary"
             );
         }
-        bin
+        find(&exe, stem).expect("the game binary next to the test profile")
     }
 
     #[test]
