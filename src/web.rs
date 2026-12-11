@@ -481,7 +481,11 @@ mod tests {
                 }
             }
         }
-        assert!(joined, "the room never saw the browser player");
+        assert!(
+            joined,
+            "the room never saw the browser player; output tail:\n{}",
+            String::from_utf8_lossy(&seen[seen.len().saturating_sub(2500)..])
+        );
         assert!(
             seen.windows(b"WebGuest".len()).any(|w| w == b"WebGuest"),
             "the guest lobby never showed the browser player's name; output tail:\n{}",
