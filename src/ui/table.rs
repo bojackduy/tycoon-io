@@ -866,7 +866,7 @@ fn turn_card(frame: &mut Frame, card: Rect, app: &App, hits: &mut HitMap) {
         }
     }
     let keys = if mine && busy.is_none() {
-        tr!(" Enter chọn · 1–9 · ↑↓ ", " Enter pick · 1–9 · ↑↓ ")
+        tr!(" Enter chọn · 1–9 · ←→ ", " Enter pick · 1–9 · ←→ ")
     } else {
         tr!(" Enter bỏ qua ", " Enter skips ")
     };

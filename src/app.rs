@@ -648,7 +648,7 @@ impl App {
             self.modal_key(key);
         } else {
             match key.code {
-                KeyCode::Left | KeyCode::Right => {
+                KeyCode::Up | KeyCode::Down => {
                     self.pinned = true;
                     shift(&mut self.tile, BOARD_LEN, direction(key.code));
                 }
@@ -672,7 +672,7 @@ impl App {
                 KeyCode::Char('?') => self.modals.push(Modal::Help(0)),
                 KeyCode::Char('n' | 'N') if self.net.is_none() => self.open_setup(),
                 KeyCode::Char('o' | 'O') => self.modals.push(Modal::Settings(0)),
-                KeyCode::Up | KeyCode::Down if !self.bot_turn() => {
+                KeyCode::Left | KeyCode::Right if !self.bot_turn() => {
                     let count = self.decision().choices.len();
                     shift(&mut self.selected, count, direction(key.code));
                 }

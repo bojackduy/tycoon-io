@@ -911,8 +911,8 @@ fn footer_bar(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     }
     let hint = if area.width >= 100 {
         tr!(
-            " Kéo quân · Bấm ô/nút   ↑↓ Enter bàn phím   ",
-            " Drag pawns · Click squares/buttons   ↑↓ Enter keyboard   "
+            " Kéo quân · Bấm ô/nút   ←→↑↓ Enter bàn phím   ",
+            " Drag pawns · Click squares/buttons   ←→↑↓ Enter keyboard   "
         )
     } else {
         tr!(

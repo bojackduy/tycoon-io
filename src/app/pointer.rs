@@ -195,7 +195,8 @@ impl App {
             {
                 let up = event.kind == MouseEventKind::ScrollUp;
                 let key = if self.modals.is_empty() {
-                    if up { KeyCode::Left } else { KeyCode::Right }
+                    // No modal open: the wheel browses squares (↑/↓ pinned).
+                    if up { KeyCode::Up } else { KeyCode::Down }
                 } else if up {
                     KeyCode::Up
                 } else {

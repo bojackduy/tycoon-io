@@ -1100,8 +1100,8 @@ fn help(frame: &mut Frame, area: Rect, offset: usize) {
         (
             tr!("Duyệt bàn", "Browsing"),
             tr!(
-                "←→ đổi ô, Home về ô đang xử lý, I xem thẻ. B mở cả danh mục, M mở tài sản, T soạn giao dịch, L mở sổ ván.",
-                "Hover or ←→ to browse squares, Home to return, I for the deed. B lists every square, M opens property, T starts a trade, L opens the log, G switches language."
+                "↑↓ đổi ô, ←→ chọn lựa chọn trên phiếu lượt, Home về ô đang xử lý, I xem thẻ. B mở cả danh mục, M mở tài sản, T soạn giao dịch, L mở sổ ván.",
+                "Hover or ↑↓ to browse squares, ←→ picks a turn choice, Home to return, I for the deed. B lists every square, M opens property, T starts a trade, L opens the log, G switches language."
             ),
         ),
     ];
