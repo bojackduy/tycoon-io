@@ -140,7 +140,7 @@ impl Building {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize)]
 pub struct Assets {
     pub build: Option<Building>,
     pub sell: Option<Money>,

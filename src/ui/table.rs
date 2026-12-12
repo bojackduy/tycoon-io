@@ -739,7 +739,12 @@ fn turn_card(frame: &mut Frame, card: Rect, app: &App, hits: &mut HitMap) {
         head.push(Span::styled(format!(" ✕ {message} "), bold(INK).bg(RUBY)));
     } else {
         let tag = if mine { " ▶ " } else { " ◌ " };
-        let tag = format!("{tag}{} ", decision.title.to_uppercase());
+        let heading = if !mine && matches!(game.phase, Phase::Roll) {
+            tr!("Chờ tung", "Waiting for roll")
+        } else {
+            decision.title
+        };
+        let tag = format!("{tag}{} ", heading.to_uppercase());
         let room = usize::from(title.width).saturating_sub(tag.chars().count() + 2);
         head.push(Span::styled(
             tag,
@@ -756,6 +761,17 @@ fn turn_card(frame: &mut Frame, card: Rect, app: &App, hits: &mut HitMap) {
                 format!(" kéo quân → {} · còn {left} bước ", BOARD[end].name()),
                 format!(" drag to → {} · {left} steps left ", BOARD[end].name())
             )
+        } else if let Phase::Purchase(id) = game.phase {
+            let price = money(BOARD[id].price);
+            let name = game.players[actor].name();
+            let label = format!("{name} · {}", BOARD[id].name());
+            let fits = label.chars().count() + 3 + price.len() <= room;
+            let label = if fits {
+                label
+            } else {
+                format!("{name} · {}", BOARD[id].short())
+            };
+            format!("{label} · {price}")
         } else {
             format!(" {} ", decision.detail.replace('\n', " · "))
         };
@@ -898,7 +914,7 @@ fn buttons(
     let width = ((body.width + gap) / cols - gap).min((longest + 16).max(30));
     let row_w = cols * width + (cols - 1) * gap;
     let left = body.x + body.width.saturating_sub(row_w) / 2;
-    for (index, (label, _)) in choices.iter().enumerate() {
+    for (index, (label, command)) in choices.iter().enumerate() {
         let (row, col) = (index as u16 / cols, index as u16 % cols);
         let y = top + row * step;
         if y >= body.bottom() {
@@ -912,7 +928,12 @@ fn buttons(
         };
         let offset = (cols - in_row) * (width + gap) / 2;
         let rect = Rect::new(left + offset + col * (width + gap), y, width, 1);
-        let hover = app.pointer.point.is_some_and(|point| rect.contains(point));
+        let hint = app.game.consequence(command);
+        let hit = Rect {
+            height: if tall && !hint.is_empty() { 2 } else { 1 },
+            ..rect
+        };
+        let hover = app.pointer.point.is_some_and(|point| hit.contains(point));
         let selected = index == app.selected;
         let face = if hover {
             GOLD
@@ -948,17 +969,26 @@ fn buttons(
         if tall && y + 1 < body.bottom() {
             let lip = Rect::new(rect.x, y + 1, rect.width, 1);
             let under = frame.buffer_mut()[(lip.x, lip.y)].bg;
-            put(
-                frame,
-                lip,
-                0,
-                Line::styled(
-                    "▀".repeat(rect.width as usize),
-                    Style::new().fg(mix(face, INK, 0.45)).bg(under),
-                ),
-            );
+            if hint.is_empty() {
+                put(
+                    frame,
+                    lip,
+                    0,
+                    Line::styled(
+                        "▀".repeat(rect.width as usize),
+                        Style::new().fg(mix(face, INK, 0.45)).bg(under),
+                    ),
+                );
+            } else {
+                frame.render_widget(
+                    Paragraph::new(squeeze(&hint, lip.width as usize))
+                        .centered()
+                        .style(color(PAPER).bg(mix(face, INK, 0.76))),
+                    lip,
+                );
+            }
         }
-        hits.control(rect, Target::Turn(index));
+        hits.control(hit, Target::Turn(index));
     }
 }
 

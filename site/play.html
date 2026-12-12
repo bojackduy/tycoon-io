@@ -3,222 +3,966 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Play tycoon-io in your browser</title>
-<meta name="description" content="Open a host's tunnel address and play tycoon-io right here, in the same room as the terminal players.">
+<title>Play TYCOON in your browser</title>
+<meta name="description" content="Create a game right here: friends around one screen, bots in the empty seats, or join an online room.">
 <meta name="theme-color" content="#101d1e">
 <meta name="color-scheme" content="dark">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
 <style>
-  :root {
-    --bg: #101d1e;
-    --panel: #183033;
-    --field: #203c3e;
-    --ink: #fff4dc;
-    --soft: #cfd9d1;
-    --dim: #82a097;
-    --gold: #f2c477;
-    --mint: #57c27a;
+  :root{
+    --bg:#101d1e; --panel:#183033; --panel2:#1e3a3d; --field:#0d2224;
+    --ink:#fff4dc; --soft:#d8e2d4; --dim:#8faba0; --gold:#f2c477; --mint:#57c27a;
+    --coral:#ff9c8e; --line:#2d4a4c; --paper:#f2e7cd;
   }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--soft);
-    font: 15px/1.55 "Berkeley Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
-    display: flex;
-    flex-direction: column;
-  }
-  a { color: inherit; }
-  a:hover { color: var(--ink); }
-  header {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: 1ch 3ch;
-    padding: .7rem 2ch .4rem;
-  }
-  header .brand { color: var(--ink); font-weight: 800; letter-spacing: .25ch; text-decoration: none; }
-  header h1 { font-size: 1rem; margin: 0; font-weight: 400; color: var(--dim); }
-  form {
-    display: flex; flex-wrap: wrap; gap: 1ch; align-items: stretch;
-    padding: 0 2ch .6rem;
-  }
-  form input {
-    font: inherit; color: var(--ink); background: var(--field);
-    border: 1px solid #2d4a4c; padding: .45rem 1ch; min-width: 0;
-  }
-  form input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
-  #address { flex: 1 1 34ch; }
-  #name { flex: 0 1 18ch; width: 18ch; }
-  form button {
-    font: inherit; font-weight: 700; cursor: pointer;
-    color: #101d1e; background: var(--mint); border: 0; padding: .45rem 2ch;
-  }
-  form button:hover { background: var(--gold); }
-  #status { color: var(--dim); padding: 0 2ch .6rem; min-height: 1.55em; }
-  #status.on { color: var(--mint); font-weight: 700; }
-  #status.err { color: #fb9a84; font-weight: 700; }
-  #termwrap {
-    flex: 1; min-height: 0; margin: 0 2ch;
-    border: 3px solid #567471; background: #101d1e; padding: .5rem;
-  }
-  #termwrap .xterm { height: 100%; }
-  footer { color: var(--dim); padding: .7rem 2ch 1rem; max-width: 90ch; }
-  footer code { color: var(--gold); }
-  @media (max-width: 620px) {
-    body { font-size: 14px; }
-    form button { flex: 1 1 100%; }
-  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:radial-gradient(120% 60% at 50% 0%, #1a3436 0%, var(--bg) 60%);
+    color:var(--soft); font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif; min-height:100vh}
+  a{color:var(--gold)}
+  button{font:inherit; cursor:pointer}
+  button:focus-visible, input:focus-visible, select:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
+  header{display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.2rem; padding:.8rem 1.2rem; border-bottom:1px solid var(--line)}
+  .brand{color:var(--ink); font-weight:800; letter-spacing:.22ch; text-decoration:none; font-size:1.15rem}
+  .brand b{color:var(--gold)}
+  .tabs{display:flex; gap:.4rem; margin-left:auto}
+  .tabs button{background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:.35rem 1rem; font-weight:600}
+  .tabs button.on{background:var(--gold); color:#101d1e; border-color:var(--gold)}
+  .lang{background:transparent; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:.35rem .8rem; font-weight:700}
+  main{max-width:1180px; margin:0 auto; padding:1rem 1.2rem 3rem}
+  h1{color:var(--ink); font-size:1.4rem; margin:.4rem 0 .2rem}
+  .sub{color:var(--dim); margin:.2rem 0 1.2rem}
+  .hero{width:min(640px,100%); border-radius:12px; border:1px solid var(--line); display:block; margin:0 0 1.2rem}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1rem 1.2rem; margin-bottom:1rem}
+  .card h2{color:var(--gold); margin:.2rem 0 .8rem; font-size:1.05rem; letter-spacing:.06em}
+  .row{display:flex; flex-wrap:wrap; gap:.6rem; align-items:center}
+  .seatrow{display:grid; grid-template-columns:3rem 1fr auto auto auto; gap:.6rem; align-items:center; padding:.45rem 0; border-bottom:1px dashed #244244}
+  .seatrow:last-child{border-bottom:0}
+  .seatrow input[type=text]{background:var(--field); border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:.5rem .7rem; font:inherit; min-width:0; width:100%}
+  .tokbtn{background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:.3rem .55rem; min-width:2rem}
+  .tokbtn:disabled{opacity:.35; cursor:not-allowed}
+  .kindbtn{border-radius:999px; padding:.35rem .9rem; font-weight:700; border:1px solid var(--line); background:transparent; color:var(--mint); white-space:nowrap}
+  .kindbtn.bot{color:var(--gold)}
+  .kindbtn:disabled{opacity:.55; cursor:not-allowed}
+  .tokimg{width:2.6rem; height:2.6rem; background:#0d2224; border-radius:10px; padding:.25rem}
+  .tokname{color:var(--dim); font-size:.85rem; white-space:nowrap}
+  .rules{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:.4rem 1.2rem; margin:.6rem 0}
+  .rules label{display:flex; gap:.5rem; align-items:flex-start; cursor:pointer}
+  .rules small{display:block; color:var(--dim)}
+  select{background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:.45rem .6rem; font:inherit}
+  .big{background:var(--mint); color:#101d1e; border:0; border-radius:12px; padding:.8rem 1.6rem; font-weight:800; font-size:1.05rem}
+  .big:hover{background:var(--gold)}
+  .ghost{background:transparent; color:var(--gold); border:1px solid var(--gold); border-radius:12px; padding:.8rem 1.2rem; font-weight:700}
+  .hidden{display:none !important}
+  #notice{background:#3a2226; border:1px solid var(--coral); color:#ffd9d2; border-radius:10px; padding:.6rem 1rem; margin-bottom:1rem}
+  #notice:empty{display:none}
+  .game{display:grid; grid-template-columns:minmax(0,660px) minmax(300px,1fr); gap:1rem; align-items:start}
+  @media (max-width:980px){ .game{grid-template-columns:1fr} }
+  .boardwrap{position:relative; width:100%; max-width:660px; margin:0 auto}
+  .board{display:grid; grid-template-columns:repeat(11,1fr); grid-template-rows:repeat(11,1fr); aspect-ratio:1;
+    background:#27403f; border:3px solid #567471; border-radius:10px; overflow:hidden; font-size:clamp(7px,1.7vw,12px)}
+  .tile{position:relative; background:var(--paper); color:#22332f; border:1px solid #b9ac8d; display:flex; flex-direction:column; overflow:hidden; padding:1px 2px; cursor:pointer; text-align:center}
+  .tile.sel{box-shadow:inset 0 0 0 3px var(--gold)}
+  .tile .band{height:24%; min-height:5px; margin:-1px -2px 1px; flex:none}
+  .tile .nm{font-weight:700; line-height:1.08; font-size:.92em}
+  .tile .pr{color:#5a6a5e; font-size:.85em; margin-top:auto}
+  .tile .own{position:absolute; left:0; top:0; bottom:0; width:5px}
+  .tile .bld{position:absolute; right:1px; top:1px}
+  .tile .mort{position:absolute; left:1px; right:1px; bottom:14%; background:rgba(20,30,28,.85); color:#ffd9d2; font-weight:800; font-size:.72em; border-radius:3px; padding:1px 0}
+  .center{grid-column:2/span 9; grid-row:2/span 9; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; padding:.6rem; text-align:center; overflow:hidden}
+  .center img{width:88%; max-width:460px}
+  .center .pot{color:var(--gold); font-weight:700}
+  .pawns{position:absolute; inset:0; pointer-events:none}
+  .pawn{position:absolute; width:7.4%; aspect-ratio:1; transform:translate(-50%,-58%); filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+  .pawn svg{width:100%; height:100%; display:block}
+  .pawn .chip{width:76%; height:76%; margin:12%; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; color:#101d1e; border:2px solid rgba(255,255,255,.8); font-size:clamp(8px,2vw,15px)}
+  .pawn.now::after{content:""; position:absolute; left:50%; bottom:-14%; width:9px; height:9px; margin-left:-4.5px; border-radius:50%; background:var(--gold); animation:blink 1s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .side{display:flex; flex-direction:column; gap:1rem; min-width:0}
+  .decision{border-radius:14px; padding:1rem 1.1rem; background:var(--panel); border:2px solid var(--line)}
+  .decision.mine{border-color:var(--gold); box-shadow:0 0 0 3px rgba(242,196,119,.25), 0 8px 24px rgba(0,0,0,.35)}
+  .who{display:flex; align-items:center; gap:.6rem; font-weight:800; color:var(--ink); font-size:1.02rem; min-height:2.4rem}
+  .who svg{width:2.4rem; height:2.4rem; background:#0d2224; border-radius:10px; padding:.2rem; flex:none}
+  .who .cash{margin-left:auto; color:var(--mint)}
+  .dtitle{color:var(--gold); font-size:1.25rem; font-weight:800; margin:.3rem 0 .1rem}
+  .ddetail{color:var(--soft); white-space:pre-line; margin:.1rem 0 .7rem}
+  .ddetail .amt{color:var(--ink); font-weight:800}
+  .choices{display:flex; flex-direction:column; gap:.5rem}
+  .choice{text-align:left; background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:.65rem .9rem; display:flex; flex-direction:column; gap:.1rem; width:100%}
+  .choice:hover{border-color:var(--gold)}
+  .choice.primary{background:var(--mint); color:#101d1e; border-color:var(--mint)}
+  .choice.primary:hover{background:var(--gold)}
+  .choice .lab{font-weight:700; font-size:1.02rem}
+  .choice .hint{color:var(--dim); font-size:.88rem}
+  .choice.primary .hint{color:#33503f}
+  .choice:disabled{opacity:.45; cursor:wait}
+  .subpanel{margin-top:.8rem; border-top:1px dashed var(--line); padding-top:.7rem}
+  .subpanel h3{margin:.1rem 0 .5rem; color:var(--gold); font-size:.98rem}
+  .bidrow{display:flex; gap:.5rem; align-items:center; flex-wrap:wrap}
+  .bidrow input,.numin{width:10ch; background:var(--field); border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:.5rem .6rem; font:inherit}
+  .mini{background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:.45rem .8rem; font-weight:700}
+  .mini:hover{border-color:var(--gold)}
+  .mini.good{background:var(--mint); color:#101d1e; border-color:var(--mint)}
+  .mini.bad{color:var(--coral)}
+  .mini:disabled{opacity:.4; cursor:not-allowed}
+  .assetrow{display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; padding:.4rem 0; border-bottom:1px dashed #244244}
+  .assetrow:last-child{border-bottom:0}
+  .assetrow .an{font-weight:700; color:var(--ink); margin-right:auto}
+  .checkrow{display:flex; flex-wrap:wrap; gap:.3rem .9rem}
+  .checkrow label{display:flex; gap:.35rem; align-items:center}
+  .dice{display:flex; gap:.5rem; margin:.2rem 0 .4rem; min-height:2.6rem}
+  .die{width:2.6rem; height:2.6rem; background:var(--paper); border-radius:9px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); padding:5px; box-shadow:inset 0 -3px 0 #cbbd97}
+  .die i{width:62%; height:62%; margin:auto; border-radius:50%; background:#22332f; visibility:hidden}
+  .die i.on{visibility:visible}
+  .die.rolling{animation:tumble .16s linear infinite}
+  @keyframes tumble{0%{transform:rotate(-9deg) translateY(0)}50%{transform:rotate(7deg) translateY(-4px)}100%{transform:rotate(-5deg) translateY(1px)}}
+  .roster .prow{display:flex; align-items:center; gap:.55rem; padding:.45rem .2rem; border-bottom:1px dashed #244244; flex-wrap:wrap}
+  .prow:last-child{border-bottom:0}
+  .prow svg{width:2rem; height:2rem; background:#0d2224; border-radius:8px; padding:.15rem; flex:none}
+  .lobbyseat svg{width:2rem; height:2rem; background:#0d2224; border-radius:8px; padding:.15rem; flex:none}
+  .prow .pn{font-weight:700; color:var(--ink)}
+  .prow .pd{color:var(--dim); font-size:.85rem}
+  .prow .pc{margin-left:auto; color:var(--mint); font-weight:700}
+  .prow.out{opacity:.45}
+  .prow .tag{font-size:.75rem; background:var(--gold); color:#101d1e; border-radius:999px; padding:.05rem .5rem; font-weight:800}
+  .deed h2{margin-top:0}
+  .renttab{width:100%; border-collapse:collapse; font-size:.92rem; margin:.5rem 0}
+  .renttab td,.renttab th{border-bottom:1px solid #244244; padding:.25rem .4rem; text-align:left}
+  .renttab tr.cur{color:var(--gold); font-weight:800}
+  .journal{max-height:300px; overflow:auto}
+  .journal div{padding:.3rem 0; border-bottom:1px solid #1f3537; font-size:.92rem}
+  .journal .jt{color:var(--ink); font-weight:600}
+  .journal .jd{color:var(--dim)}
+  footer{color:var(--dim); font-size:.9rem; max-width:1180px; margin:0 auto; padding:0 1.2rem 2rem}
+  .field{flex:1 1 240px; min-width:0}
+  .field input{width:100%; background:var(--field); border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:.65rem .8rem; font:inherit}
+  .lobbyseat{display:flex; gap:.6rem; align-items:center; padding:.5rem 0; border-bottom:1px dashed #244244; flex-wrap:wrap}
+  .st{font-size:.8rem; border-radius:999px; padding:.1rem .6rem; background:var(--panel2); color:var(--dim)}
+  .st.Online{color:var(--mint)} .st.Bot{color:var(--gold)} .st.Away{color:var(--coral)}
+  .txtin{background:var(--field); border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:.5rem .6rem; font:inherit}
 </style>
 </head>
 <body>
 <header>
-  <a class="brand" href="./">TYCOON.IO</a>
-  <h1>Play in your browser — same room, same game as the terminal players.</h1>
+  <a class="brand" href="./"><b>TYCOON</b>.IO</a>
+  <nav class="tabs" aria-label="Mode">
+    <button id="tabLocal" class="on" type="button" data-i="tabLocal">Play on this device</button>
+    <button id="tabOnline" type="button" data-i="tabOnline">Join online room</button>
+  </nav>
+  <button id="langBtn" class="lang" type="button" aria-label="Language">VI</button>
 </header>
 
-<form id="join">
-  <input id="address" type="text" placeholder="Tunnel address from your host, e.g. https://…trycloudflare.com" autocomplete="off" spellcheck="false" aria-label="Host bridge address">
-  <input id="name" type="text" placeholder="Your name (optional)" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your player name">
-  <button id="toggle" type="submit">Connect</button>
-</form>
-<div id="status" role="status">Paste the address your host shared, then Connect. The host runs the game, the web bridge and a tunnel, and sends you the address.</div>
+<main>
+  <div id="notice" role="alert"></div>
 
-<div id="termwrap" aria-label="Game terminal"></div>
+  <section id="setupView">
+    <h1 data-i="setupTitle">Set up a game on this screen</h1>
+    <p class="sub" data-i="setupSub">Everyone takes turns on this device. Bots fill the seats you mark as bot.</p>
+    <img class="hero" src="art/skyline.svg" alt="" aria-hidden="true">
+    <div class="card">
+      <h2><span data-i="players">Players</span> · <span id="seatCountLab"></span></h2>
+      <div id="seatRows"></div>
+      <div class="row" style="margin-top:.7rem">
+        <button id="seatMinus" class="mini" type="button" aria-label="Fewer players">−</button>
+        <button id="seatPlus" class="mini" type="button" aria-label="More players">+</button>
+        <span id="continueRow" class="hidden">
+          <button id="continueBtn" class="ghost" type="button" data-i="continue">Continue saved game</button>
+          <span id="continueInfo" style="color:var(--dim)"></span>
+        </span>
+      </div>
+    </div>
+    <div class="card">
+      <h2 data-i="rules">Table rules</h2>
+      <div class="rules" id="ruleBoxes"></div>
+      <div class="row">
+        <label><span data-i="startCash">Starting cash</span>
+          <select id="startCash">
+            <option value="1000">$1,000</option><option value="1500">$1,500</option>
+            <option value="2000">$2,000</option><option value="2500">$2,500</option><option value="3000">$3,000</option>
+          </select>
+        </label>
+        <button id="presetTable" class="mini" type="button" data-i="presetTable">Table defaults</button>
+        <button id="presetClassic" class="mini" type="button" data-i="presetClassic">Classic rules</button>
+      </div>
+    </div>
+    <div class="row">
+      <button id="startLocal" class="big" type="button" data-i="start">Start game</button>
+    </div>
+  </section>
 
-<footer>
-  Host: start an online game in tycoon-io (built from the current source, so the room itself can serve browsers),
-  tunnel its port exactly as the lobby says (<code>cloudflared tunnel --url http://localhost:7878</code>), and share the address it prints.
-  Terminal players join that same address with <strong>Join online game</strong>; browser players paste it here.
-  Everything runs on the host's machine — this page only carries the terminal.
-</footer>
+  <section id="onlineView" class="hidden">
+    <h1 data-i="joinTitle">Join a host's room</h1>
+    <p class="sub" data-i="joinSub">Paste the tunnel address your host shared. You get a seat in the same game as the terminal players.</p>
+    <form id="joinForm" class="card">
+      <div class="row">
+        <label class="field"><span data-i="address">Room address</span>
+          <input id="address" type="text" placeholder="https://…trycloudflare.com" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field" style="flex:0 1 220px"><span data-i="yourName">Your name</span>
+          <input id="pname" type="text" maxlength="20" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="connBtn" class="big" type="submit" data-i="connect">Connect</button>
+      </div>
+      <p id="connStatus" style="color:var(--dim); margin:.6rem 0 0" role="status"></p>
+    </form>
+    <div id="lobbyCard" class="card hidden">
+      <h2 data-i="lobby">Lobby</h2>
+      <div id="lobbySeats"></div>
+      <div class="row" style="margin-top:.8rem">
+        <input id="renameIn" class="txtin" type="text" maxlength="20" aria-label="New name">
+        <button id="renameBtn" class="mini" type="button" data-i="rename">Rename</button>
+        <button id="tokPrev" class="mini" type="button" aria-label="Previous token">‹</button>
+        <button id="tokNext" class="mini" type="button" aria-label="Next token">›</button>
+        <span style="flex:.2"></span>
+        <button id="addBotBtn" class="mini" type="button" data-i="addBot">+ Bot</button>
+        <button id="rmBotBtn" class="mini" type="button" data-i="rmBot">− Bot</button>
+        <button id="startOnline" class="big" type="button" data-i="start">Start game</button>
+      </div>
+    </div>
+    <p class="sub" data-i="joinHint">Host: start “Host online game” in tycoon-io, tunnel its port (for example cloudflared tunnel --url http://localhost:7878), and share the printed address.</p>
+  </section>
+
+  <section id="gameView" class="hidden">
+    <div class="game">
+      <div>
+        <div class="boardwrap" id="boardWrap">
+          <div class="board" id="board" role="group" aria-label="Board"></div>
+          <div class="pawns" id="pawns"></div>
+        </div>
+        <div class="row" style="margin-top:.7rem">
+          <button id="newGameBtn" class="mini" type="button" data-i="newGame">New game</button>
+          <button id="tradeBtn" class="mini hidden" type="button" data-i="propose">Propose a trade</button>
+          <button id="assetsBtn" class="mini hidden" type="button" data-i="manage">Manage property</button>
+        </div>
+        <div id="tradePanel" class="card hidden" style="margin-top:.7rem"></div>
+      </div>
+      <div class="side">
+        <div class="decision" id="decisionCard" aria-live="polite">
+          <div class="who" id="whoRow"></div>
+          <div class="dice" id="diceRow"></div>
+          <div class="dtitle" id="dTitle"></div>
+          <p class="ddetail" id="dDetail"></p>
+          <div class="choices" id="choices"></div>
+          <div id="subPanel"></div>
+        </div>
+        <div class="card roster" style="margin:0">
+          <h2 data-i="playersAtTable">Players at the table</h2>
+          <div id="roster"></div>
+        </div>
+        <div class="card deed" style="margin:0">
+          <h2 id="deedTitle" data-i="deed">Square</h2>
+          <div id="deedBody"><p style="color:var(--dim)" data-i="deedHint">Click any square to read its deed.</p></div>
+        </div>
+        <div class="card" style="margin:0">
+          <h2 data-i="journal">Game log</h2>
+          <div class="journal" id="journal"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer data-i="foot">The same rules and bots as the terminal edition — one engine, two screens. On this device everything stays in your browser tab; online, the host's machine runs the room.</footer>
 
 <script type="module">
-import { Terminal } from "https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/+esm";
-import { FitAddon } from "https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/+esm";
+import init, { catalogue, Table, encode, decode, view_of } from "./engine.js";
 
-const enc = new TextEncoder();
-const statusEl = document.getElementById("status");
-const addressEl = document.getElementById("address");
-const nameEl = document.getElementById("name");
-const toggleEl = document.getElementById("toggle");
-const formEl = document.getElementById("join");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await init();
 
-const term = new Terminal({
-  allowProposedApi: true,
-  cursorBlink: true,
-  cursorStyle: "bar",
-  fontFamily: '"Berkeley Mono","JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace',
-  // 12px at desktop width usually reaches the tabletop layout (132×46).
-  fontSize: innerWidth < 640 ? 11 : 12,
-  lineHeight: 1.0,
-  theme: {
-    background: "#101d1e",
-    foreground: "#cfd9d1",
-    cursor: "#fff4dc",
-    cursorAccent: "#101d1e",
-    selectionBackground: "#2d4a4c",
+const STR = {
+  en: {
+    tabLocal:"Play on this device", tabOnline:"Join online room",
+    setupTitle:"Set up a game on this screen", setupSub:"Everyone takes turns on this device. Bots fill the seats you mark as bot.",
+    players:"Players", continue:"Continue saved game", rules:"Table rules", startCash:"Starting cash",
+    presetTable:"Table defaults", presetClassic:"Classic rules", start:"Start game",
+    joinTitle:"Join a host's room", joinSub:"Paste the tunnel address your host shared. You get a seat in the same game as the terminal players.",
+    address:"Room address", yourName:"Your name", connect:"Connect", disconnect:"Disconnect",
+    lobby:"Lobby", rename:"Rename", addBot:"+ Bot", rmBot:"− Bot",
+    joinHint:"Host: start “Host online game” in tycoon-io, tunnel its port (for example cloudflared tunnel --url http://localhost:7878), and share the printed address.",
+    deed:"Square", deedHint:"Click any square to read its deed.", journal:"Game log", playersAtTable:"Players at the table",
+    newGame:"New game", propose:"Propose a trade", manage:"Manage property",
+    foot:"The same rules and bots as the terminal edition — one engine, two screens. On this device everything stays in your browser tab; online, the host's machine runs the room.",
+    human:"Human", bot:"Bot", you:"you", turnNow:"to move",
+    unownedBy:"Not owned yet", ownedBy:"Owner", mortgaged:"Mortgaged", buildings:"Buildings",
+    house:"house", hotel:"hotel", jailCards:"Get Out of Jail cards", out:"Out", waiting:"Waiting for", thinking:"is thinking…",
+    confirm:"Confirm", cancel:"Cancel", bid:"Bid", minBid:"Minimum", close:"Close",
+    sendOffer:"Send offer", cashGive:"Cash I give", cashAsk:"Cash I ask", accept:"Accept trade", decline:"Decline",
+    offerTo:"Trade partner", nothingToTrade:"Nothing to trade right now.", reviewTerms:"Review the terms",
+    winnerIs:"wins the game!", bankrupt:"Bankrupt", results:"Final standings",
+    connecting:"Connecting…", connectedLobby:"Connected — you are in the lobby.", connectedWatch:"Connected as a spectator.",
+    disconnected:"Disconnected.", badAddress:"Enter the room address first.", reachFail:"Could not reach that address. Check it with your host, then try again.",
+    startNeeds2:"The host needs at least two seats to start.", savedGame:"Saved game found",
+    pot:"Free Parking pot", price:"Price", mortgageValue:"Mortgage value", rent:"Rent", diceNote:"times the dice total",
+    rule_land_upgrade:["Land on your own street to upgrade","Offered one upgrade on a street you own, no full colour set needed."],
+    rule_set_build:["Full colour set: build from anywhere","Classic. Build evenly from anywhere during your turn."],
+    rule_jackpot:["Free Parking jackpot","Taxes and fees pile into a pot; landing there takes it."],
+    rule_double_go:["Double salary on GO","Landing exactly on GO pays double."],
+    rule_skip:["Skip unowned squares","Pass without buying or auctioning. Off switches the auction on."],
+    rule_pass_out:["Passing leaves the auction","You are not asked again after a new bid."],
   },
-});
-const fit = new FitAddon();
-term.loadAddon(fit);
-term.open(document.getElementById("termwrap"));
-fit.fit();
-term.writeln("tycoon-io in the browser.");
-term.writeln("Paste your host's tunnel address above and press Connect.");
+  vi: {
+    tabLocal:"Chơi trên thiết bị này", tabOnline:"Vào phòng online",
+    setupTitle:"Thiết lập ván trên màn hình này", setupSub:"Mọi người thay phiên chơi trên cùng một thiết bị. Ghế đánh dấu bot sẽ do máy chơi.",
+    players:"Người chơi", continue:"Chơi tiếp ván đã lưu", rules:"Luật bàn", startCash:"Tiền khởi đầu",
+    presetTable:"Luật mặc định", presetClassic:"Luật cổ điển", start:"Bắt đầu ván",
+    joinTitle:"Vào phòng của chủ nhà", joinSub:"Dán địa chỉ đường hầm mà chủ nhà gửi. Bạn nhận một ghế trong cùng ván với người chơi terminal.",
+    address:"Địa chỉ phòng", yourName:"Tên của bạn", connect:"Kết nối", disconnect:"Ngắt kết nối",
+    lobby:"Phòng chờ", rename:"Đổi tên", addBot:"+ Bot", rmBot:"− Bot",
+    joinHint:"Chủ nhà: mở “Host online game” trong tycoon-io, mở đường hầm cho cổng của nó (ví dụ cloudflared tunnel --url http://localhost:7878), rồi gửi địa chỉ được in ra.",
+    deed:"Ô đất", deedHint:"Bấm vào ô bất kỳ để đọc thẻ đất.", journal:"Sổ ván", playersAtTable:"Người chơi tại bàn",
+    newGame:"Ván mới", propose:"Đề nghị giao dịch", manage:"Quản lý tài sản",
+    foot:"Cùng luật và bot với bản terminal — một engine, hai màn hình. Trên thiết bị này mọi thứ ở lại trong tab trình duyệt; khi chơi online, máy của chủ nhà giữ phòng.",
+    human:"Người", bot:"Máy", you:"bạn", turnNow:"đang đi",
+    unownedBy:"Chưa có chủ", ownedBy:"Chủ sở hữu", mortgaged:"Đã thế chấp", buildings:"Công trình",
+    house:"nhà", hotel:"khách sạn", jailCards:"Thẻ ra tù", out:"Đã bị loại", waiting:"Đang chờ", thinking:"đang nghĩ…",
+    confirm:"Xác nhận", cancel:"Huỷ", bid:"Đặt giá", minBid:"Tối thiểu", close:"Đóng",
+    sendOffer:"Gửi đề nghị", cashGive:"Tiền tôi đưa", cashAsk:"Tiền tôi xin", accept:"Chấp nhận giao dịch", decline:"Từ chối",
+    offerTo:"Đối tác giao dịch", nothingToTrade:"Hiện không có gì để giao dịch.", reviewTerms:"Xem điều khoản",
+    winnerIs:"thắng ván!", bankrupt:"Phá sản", results:"Bảng xếp hạng cuối",
+    connecting:"Đang kết nối…", connectedLobby:"Đã kết nối — bạn đang ở phòng chờ.", connectedWatch:"Đã kết nối với tư cách khán giả.",
+    disconnected:"Đã ngắt kết nối.", badAddress:"Hãy nhập địa chỉ phòng trước.", reachFail:"Không tới được địa chỉ đó. Kiểm tra lại với chủ nhà rồi thử lại.",
+    startNeeds2:"Chủ nhà cần ít nhất hai ghế mới bắt đầu được.", savedGame:"Đã tìm thấy ván đã lưu",
+    pot:"Hũ Đỗ xe miễn phí", price:"Giá", mortgageValue:"Giá trị thế chấp", rent:"Tiền thuê", diceNote:"lần tổng điểm xúc xắc",
+    rule_land_upgrade:["Đáp xuống đất của mình để nâng cấp","Được đề nghị nâng cấp một bậc trên đất mình sở hữu, không cần trọn nhóm màu."],
+    rule_set_build:["Trọn nhóm màu: xây từ bất cứ đâu","Luật cổ điển. Xây đều từ bất cứ đâu trong lượt của mình."],
+    rule_jackpot:["Hũ Đỗ xe miễn phí","Thuế và phí dồn vào hũ; đáp xuống đó là lấy hết."],
+    rule_double_go:["Lương gấp đôi tại Xuất phát","Đáp đúng ô Xuất phát được gấp đôi lương."],
+    rule_skip:["Bỏ qua ô chưa có chủ","Đi qua mà không mua, không đấu giá. Tắt thì bắt buộc đấu giá."],
+    rule_pass_out:["Bỏ qua là rời đấu giá","Không bị hỏi lại sau mỗi giá mới."],
+  },
+};
 
-let ws = null;
-const framed = (kind, bytes) => new Uint8Array([kind, ...bytes]);
+let lang = localStorage.getItem("tycoon.lang") || "en";
+if (lang !== "en" && lang !== "vi") lang = "en";
+const t = (k) => STR[lang][k] ?? STR.en[k] ?? k;
+const money = (n) => (n < 0 ? "-$" : "$") + Math.abs(Math.trunc(n)).toLocaleString(lang === "en" ? "en-US" : "de-DE");
+let CAT = JSON.parse(catalogue(lang === "en"));
 
-function setStatus(text, cls) {
-  statusEl.textContent = text;
-  statusEl.className = cls || "";
+let mode = "local"; // or "online"
+let table = null, view = null, selTile = null;
+let busy = false, rolling = false, botRunning = false, pawnOverride = {};
+let ws = null, mySeat = null, isHost = false, mySeq = 0, lobbySeats = null, onlineGame = null;
+let seatToken = localStorage.getItem("tycoon.seatToken") || null;
+
+function notice(text) { $("notice").textContent = text || ""; if (text) $("notice").scrollIntoView({ block: "nearest" }); }
+function applyI18n() {
+  document.documentElement.lang = lang;
+  $("langBtn").textContent = lang === "en" ? "VI" : "EN";
+  document.querySelectorAll("[data-i]").forEach((el) => { const v = t(el.dataset.i); if (typeof v === "string") el.textContent = v; });
+}
+const phaseName = () => { const p = view.game.phase; return typeof p === "string" ? p : Object.keys(p)[0]; };
+const phaseArg = () => { const p = view.game.phase; return typeof p === "string" ? null : p[phaseName()]; };
+const actorSeat = () => view.actor;
+const actorPlayer = () => view.game.players[view.actor];
+const myTurn = () => mode === "online" ? view.actor === mySeat : !actorPlayer().settings.bot;
+const tokenSvg = (token, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="art/tokens.svg#token${token}"></use></svg>`;
+const ownsGroup = (groupIdx, owner) => CAT.tiles.some((tl, i) => tl.color && tl.color === groupIdx && view.game.titles[i].owner === owner);
+
+/* ---------- setup ---------- */
+let seats = CAT.players.slice(0, 2).map((s) => ({ ...s }));
+let rulesState = { ...CAT.rules };
+const RULE_KEYS = ["land_upgrade", "set_build", "jackpot", "double_go", "skip", "pass_out"];
+
+function renderSeats() {
+  $("seatCountLab").textContent = seats.length + " / 6";
+  $("seatMinus").disabled = seats.length <= 2;
+  $("seatPlus").disabled = seats.length >= 6;
+  $("seatRows").innerHTML = seats.map((s, i) => `
+    <div class="seatrow">
+      <span class="tokimg">${tokenSvg(s.token)}</span>
+      <input type="text" data-seatname="${i}" maxlength="20" value="${esc(s.name)}" aria-label="${esc(t("players"))} ${i + 1}">
+      <button type="button" class="kindbtn ${s.bot ? "bot" : ""}" data-kind="${i}" ${i === 0 ? "disabled" : ""}>${s.bot ? t("bot") : t("human")}</button>
+      <span class="tokname">${esc(CAT.tokens[s.token].name)}</span>
+      <span><button type="button" class="tokbtn" data-tok="${i}|-1" aria-label="‹">‹</button>
+      <button type="button" class="tokbtn" data-tok="${i}|1" aria-label="›">›</button></span>
+    </div>`).join("");
+  $("seatRows").querySelectorAll("[data-seatname]").forEach((el) =>
+    el.addEventListener("input", () => { seats[+el.dataset.seatname].name = el.value; }));
+  $("seatRows").querySelectorAll("[data-kind]").forEach((el) =>
+    el.addEventListener("click", () => { const i = +el.dataset.kind; if (i) { seats[i].bot = !seats[i].bot; renderSeats(); } }));
+  $("seatRows").querySelectorAll("[data-tok]").forEach((el) =>
+    el.addEventListener("click", () => cycleToken(+el.dataset.tok.split("|")[0], +el.dataset.tok.split("|")[1])));
+}
+function cycleToken(i, dir) {
+  const used = new Set(seats.map((s, j) => (j === i ? -1 : s.token)));
+  let tok = seats[i].token;
+  for (let k = 0; k < 6; k++) { tok = (tok + dir + 6) % 6; if (!used.has(tok)) break; }
+  seats[i].token = tok; renderSeats();
+}
+function renderRules() {
+  $("ruleBoxes").innerHTML = RULE_KEYS.map((k) => `
+    <label><input type="checkbox" data-rule="${k}" ${rulesState[k] ? "checked" : ""}>
+      <span>${esc(t("rule_" + k)[0])}<small>${esc(t("rule_" + k)[1])}</small></span></label>`).join("");
+  $("ruleBoxes").querySelectorAll("[data-rule]").forEach((el) =>
+    el.addEventListener("change", () => { rulesState[el.dataset.rule] = el.checked; }));
+  $("startCash").value = String(rulesState.start_cash);
 }
 
-function sendResize() {
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  const d = fit.proposeDimensions();
-  if (d) ws.send(framed(1, enc.encode(JSON.stringify({ cols: d.cols, rows: d.rows }))));
+/* ---------- board ---------- */
+function tilePos(i) {
+  if (i === 0) return [10, 10];
+  if (i <= 9) return [10 - i, 10];
+  if (i === 10) return [0, 10];
+  if (i <= 19) return [0, 20 - i];
+  if (i === 20) return [0, 0];
+  if (i <= 29) return [i - 20, 0];
+  if (i === 30) return [10, 0];
+  return [10, i - 30];
 }
-
-term.onData((data) => {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(framed(0, enc.encode(data)));
-});
-term.onBinary((data) => {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(framed(0, Uint8Array.from(data, (c) => c.charCodeAt(0))));
+function buildBoard() {
+  const b = $("board");
+  let html = "";
+  for (let i = 0; i < 40; i++) {
+    const [c, r] = tilePos(i);
+    html += `<div class="tile" data-tile="${i}" style="grid-column:${c + 1};grid-row:${r + 1}" role="button" tabindex="0" aria-label="${esc(CAT.tiles[i].name)}"></div>`;
   }
-});
-term.onResize(sendResize);
-addEventListener("resize", () => fit.fit());
+  html += `<div class="center"><img src="art/skyline.svg" alt="" aria-hidden="true"><div class="pot" id="potLab"></div></div>`;
+  b.innerHTML = html;
+  b.querySelectorAll("[data-tile]").forEach((el) => {
+    el.addEventListener("click", () => selectTile(+el.dataset.tile));
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectTile(+el.dataset.tile); } });
+  });
+  buildPawns();
+}
+function buildPawns() {
+  const n = view.game.players.length;
+  $("pawns").innerHTML = view.game.players.map((p, s) =>
+    `<div class="pawn" data-pawn="${s}" title="${esc(p.settings.name)}">${tokenSvg(p.settings.token)}</div>`).join("");
+  positionPawns();
+}
+function positionPawns() {
+  if (!view) return;
+  const byTile = {};
+  view.game.players.forEach((p, s) => {
+    if (p.out) { const el = document.querySelector(`[data-pawn="${s}"]`); if (el) el.style.display = "none"; return; }
+    const tile = pawnOverride[s] ?? p.pos;
+    (byTile[tile] ||= []).push(s);
+  });
+  for (const [tile, list] of Object.entries(byTile)) {
+    const [c, r] = tilePos(+tile);
+    list.forEach((s, idx) => {
+      const el = document.querySelector(`[data-pawn="${s}"]`); if (!el) return;
+      el.style.display = "";
+      const dx = (idx - (list.length - 1) / 2) * 0.36, dy = (idx % 2) * 0.34 - 0.17;
+      el.style.left = ((c + 0.5 + dx) / 11 * 100) + "%";
+      el.style.top = ((r + 0.52 + dy) / 11 * 100) + "%";
+      el.classList.toggle("now", s === view.actor && phaseName() !== "Won");
+      el.style.zIndex = s === view.actor ? 4 : 2;
+    });
+  }
+}
+async function animatePawn(seat, from, to) {
+  if (from === to || from == null || to == null) return;
+  const diff = (to - from + 40) % 40;
+  if (diff >= 1 && diff <= 12) {
+    for (let s = 1; s <= diff; s++) { pawnOverride[seat] = (from + s) % 40; positionPawns(); await sleep(175); }
+  } else {
+    pawnOverride[seat] = to; positionPawns(); await sleep(420);
+  }
+  delete pawnOverride[seat]; positionPawns();
+}
+function renderBoard() {
+  document.querySelectorAll("[data-tile]").forEach((el) => {
+    const i = +el.dataset.tile, tl = CAT.tiles[i], title = view.game.titles[i];
+    const corner = [0, 10, 20, 30].includes(i);
+    const name = corner || tl.name.length <= 12 ? tl.name : tl.short;
+    const lvl = title.costs.length;
+    el.classList.toggle("sel", selTile === i);
+    el.innerHTML = `
+      ${tl.color ? `<div class="band" style="background:${tl.color}"></div>` : ""}
+      ${title.owner != null ? `<div class="own" style="background:${CAT.tokens[view.game.players[title.owner].settings.token].color}"></div>` : ""}
+      ${lvl >= 5 ? '<div class="bld">🏨</div>' : lvl > 0 ? `<div class="bld">${"🏠".repeat(Math.min(lvl, 4))}</div>` : ""}
+      <div class="nm">${esc(name)}</div>
+      ${title.mortgaged ? `<div class="mort">${esc(t("mortgaged"))}</div>` : ""}
+      <div class="pr">${tl.price > 0 ? money(tl.price) : ""}</div>`;
+  });
+  const pot = $("potLab");
+  if (pot) pot.textContent = view.game.rules.jackpot ? `${t("pot")}: ${money(view.game.pot)}` : (lang === "en" ? `Turn ${view.game.turn_no}` : `Lượt ${view.game.turn_no}`);
+}
 
-// The host's address may arrive as https:// (what tunnels print), a bare
-// hostname, or host:port on a LAN. Only the scheme and the /pty path are
-// added; the bridge relays terminal players at the same address.
-function wsUrl(raw, name) {
+/* ---------- deed panel ---------- */
+function selectTile(i) { selTile = i; renderBoard(); renderDeed(); }
+function levelName(lvl) { return lvl >= 5 ? t("hotel") : lvl === 0 ? "—" : `${lvl} ${t("house")}`; }
+function assetButtons(i, actions) {
+  if (!actions) return "";
+  const tl = CAT.tiles[i], out = [];
+  if (actions.build) out.push(`<button class="mini good" data-manage="${i}|Build">${lang === "en" ? "Build" : "Xây"} · ${money(tl.cost)}</button>`);
+  if (actions.sell != null) out.push(`<button class="mini" data-manage="${i}|Sell">${lang === "en" ? "Sell" : "Bán"} · +${money(actions.sell)}</button>`);
+  if (actions.clear != null) out.push(`<button class="mini" data-manage="${i}|Clear">${lang === "en" ? "Sell all buildings" : "Bán hết công trình"} · +${money(actions.clear)}</button>`);
+  if (actions.mortgage != null) out.push(`<button class="mini" data-manage="${i}|Mortgage">${lang === "en" ? "Mortgage" : "Thế chấp"} · +${money(actions.mortgage)}</button>`);
+  if (actions.redeem != null) out.push(`<button class="mini good" data-manage="${i}|Redeem">${lang === "en" ? "Unmortgage" : "Chuộc"} · ${money(actions.redeem)}</button>`);
+  return out.join(" ");
+}
+function wireManage(root) {
+  root.querySelectorAll("[data-manage]").forEach((el) => el.addEventListener("click", () => {
+    const [tile, act] = el.dataset.manage.split("|");
+    dispatch({ Manage: { player: actorSeat(), tile: +tile, action: act } });
+  }));
+}
+function renderDeed() {
+  if (selTile == null || !view) return;
+  const i = selTile, tl = CAT.tiles[i], title = view.game.titles[i];
+  $("deedTitle").textContent = tl.name;
+  let h = "";
+  if (tl.price > 0) {
+    h += `<div>${t("price")}: <b style="color:var(--ink)">${money(tl.price)}</b> · ${t("mortgageValue")}: ${money(tl.mortgage)}</div>`;
+    if (title.owner != null) {
+      const o = view.game.players[title.owner];
+      h += `<div>${t("ownedBy")}: <span class="tag" style="background:${CAT.tokens[o.settings.token].color};color:#101d1e;border-radius:999px;padding:.05rem .5rem;font-weight:800">${esc(o.settings.name)}</span>${title.mortgaged ? " · " + esc(t("mortgaged")) : ""} · ${t("buildings")}: ${levelName(title.costs.length)}</div>`;
+    } else h += `<div style="color:var(--dim)">${t("unownedBy")}</div>`;
+  } else h += `<div style="color:var(--dim)">${esc(tl.label)}</div>`;
+  if (tl.kind === "street") {
+    const owner = title.owner, dbl = owner != null && !title.mortgaged && view.game.titles.some((tt, j) => CAT.tiles[j].color === tl.color && tt.owner === owner) &&
+      CAT.tiles.filter((x) => x.color === tl.color).every((x, k, arr) => view.game.titles[CAT.tiles.indexOf(x)].owner === owner);
+    const rows = tl.rents.map((r, lvl) => `<tr class="${title.costs.length === lvl ? "cur" : ""}"><td>${levelName(lvl)}</td><td>${money(lvl === 0 && dbl ? r * 2 : r)}</td></tr>`).join("");
+    h += `<table class="renttab"><tr><th>${t("buildings")}</th><th>${t("rent")}</th></tr>${rows}</table>`;
+  } else if (tl.kind === "rail") {
+    const count = title.owner != null ? view.game.titles.filter((tt, j) => CAT.tiles[j].kind === "rail" && tt.owner === title.owner).length : 0;
+    const rows = tl.rents.map((r, k) => `<tr class="${count === k + 1 ? "cur" : ""}"><td>${k + 1} ×</td><td>${money(r)}</td></tr>`).join("");
+    h += `<table class="renttab"><tr><th>Railroads</th><th>${t("rent")}</th></tr>${rows}</table>`;
+  } else if (tl.kind === "utility") {
+    h += `<div style="color:var(--dim)">4× / 10× ${t("diceNote")}</div>`;
+  }
+  if (title.owner != null && title.owner === actorSeat() && myTurn()) {
+    const acts = view.deeds[i].actions;
+    const btns = assetButtons(i, acts);
+    if (btns) h += `<div class="assetrow" style="border:0"><span class="an">${t("manage")}</span>${btns}</div>`;
+  }
+  $("deedBody").innerHTML = h;
+  wireManage($("deedBody"));
+}
+
+/* ---------- decision card ---------- */
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function dieHtml(face, rollingCls) {
+  let cells = "";
+  for (let k = 0; k < 9; k++) cells += `<i class="${PIPS[face].includes(k) ? "on" : ""}"></i>`;
+  return `<div class="die ${rollingCls || ""}">${cells}</div>`;
+}
+function renderDice() {
+  const row = $("diceRow");
+  if (rolling) {
+    row.innerHTML = dieHtml(1 + Math.floor(Math.random() * 6), "rolling") + dieHtml(1 + Math.floor(Math.random() * 6), "rolling");
+  } else if (view.game.dice) {
+    row.innerHTML = dieHtml(view.game.dice[0]) + dieHtml(view.game.dice[1]);
+  } else row.innerHTML = "";
+}
+let confirmAction = null;
+function renderDecision() {
+  const g = view.game, actor = actorPlayer(), mine = myTurn(), pn = phaseName();
+  $("decisionCard").classList.toggle("mine", mine);
+  $("whoRow").innerHTML = `${tokenSvg(actor.settings.token)}<span>${esc(actor.settings.name)}${actor.settings.bot ? " · " + t("bot") : mode === "online" && view.actor === mySeat ? " · " + t("you") : ""}${!actor.out ? " · " + esc(CAT.tiles[actor.pos].name) : ""}</span><span class="cash">${money(actor.cash)}</span>`;
+  renderDice();
+  let title = view.decision.title;
+  if (!mine && pn === "Roll") title = `${t("waiting")} ${actor.settings.name}`;
+  else if (actor.settings.bot && pn === "Roll" && mode === "local") title = `${t("waiting")} ${actor.settings.name} — ${t("thinking")}`;
+  $("dTitle").textContent = title;
+  $("dDetail").innerHTML = esc(view.decision.detail).replace(/(\$[\d.,]+)/g, '<span class="amt">$1</span>');
+  const box = $("choices");
+  box.innerHTML = "";
+  let primaryUsed = false;
+  view.decision.choices.forEach(([label, command], idx) => {
+    const hint = view.hints[idx] || "";
+    const cmdName = typeof command === "string" ? command : Object.keys(command)[0];
+    if (cmdName === "Bid") {
+      const targets = view.bid ? view.bid.targets : [phaseArg()];
+      const min = view.bid ? view.bid.minimum : 10;
+      const div = document.createElement("div");
+      div.className = "choice";
+      div.innerHTML = `<span class="lab">${esc(label)}</span><span class="hint">${esc(hint)}</span>
+        <span class="bidrow">${targets.length > 1 ? `<select id="bidTarget">${targets.map((x) => `<option value="${x}">${esc(CAT.tiles[x].name)}</option>`).join("")}</select>` : ""}
+        <input id="bidAmt" type="number" min="${min}" value="${min}" aria-label="${esc(t("minBid"))}">
+        <button class="mini good" id="bidGo" type="button">${esc(t("bid"))} · ${money(min)}+</button></span>`;
+      box.appendChild(div);
+      div.querySelector("#bidGo").addEventListener("click", () => {
+        const amount = Math.max(min, parseInt(div.querySelector("#bidAmt").value, 10) || min);
+        const target = targets.length > 1 ? +div.querySelector("#bidTarget").value : targets[0];
+        dispatch({ Bid: { amount, target } });
+      });
+      return;
+    }
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isPrimary = mine && !primaryUsed && (cmdName === "Act" || cmdName === "Confirm");
+    if (isPrimary) primaryUsed = true;
+    btn.className = "choice" + (isPrimary ? " primary" : "");
+    btn.disabled = !mine || busy;
+    btn.innerHTML = `<span class="lab">${esc(label)}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}`;
+    btn.addEventListener("click", () => {
+      if (cmdName === "Act") dispatch(command.Act);
+      else if (cmdName === "Confirm") { confirmAction = command.Confirm; renderSub(); }
+      else if (cmdName === "Assets") renderAssetsPanel();
+      else if (cmdName === "Review") renderReviewPanel();
+      else if (cmdName === "Results") renderResultsPanel();
+      else if (cmdName === "Setup") backToSetup();
+    });
+    box.appendChild(btn);
+  });
+  $("assetsBtn").classList.toggle("hidden", !(mine && view.game.titles.some((tt) => tt.owner === view.actor)));
+  $("tradeBtn").classList.toggle("hidden", !(mine && view.players[view.actor].offer));
+  renderSub();
+}
+function renderSub() {
+  const el = $("subPanel");
+  if (confirmAction && myTurn()) {
+    el.innerHTML = `<div class="subpanel"><p>${esc(confirmAction.question)}</p>
+      <div class="row"><button class="mini bad" id="cfYes" type="button">${esc(t("confirm"))}</button>
+      <button class="mini" id="cfNo" type="button">${esc(t("cancel"))}</button></div></div>`;
+    el.querySelector("#cfYes").addEventListener("click", () => { const a = confirmAction.action; confirmAction = null; dispatch(a); });
+    el.querySelector("#cfNo").addEventListener("click", () => { confirmAction = null; renderSub(); });
+  } else if (subMode === "assets") renderAssetsPanel(true);
+  else if (subMode === "review") renderReviewPanel(true);
+  else if (subMode === "results") renderResultsPanel(true);
+  else el.innerHTML = "";
+}
+let subMode = null;
+function sideText(side) {
+  const parts = [];
+  if (side.cash) parts.push(money(side.cash));
+  side.titles.forEach((x) => parts.push(CAT.tiles[x].name));
+  if (side.cards.length) parts.push(sub_cards(side.cards.length));
+  return parts.length ? parts.join(" · ") : "—";
+}
+const sub_cards = (n) => `${n} × ${t("jailCards")}`;
+function renderReviewPanel(keep) {
+  if (!keep) subMode = "review";
+  const deal = phaseArg(); const el = $("subPanel");
+  if (!deal) { el.innerHTML = ""; return; }
+  const A = view.game.players[deal.a], B = view.game.players[deal.b];
+  el.innerHTML = `<div class="subpanel"><h3>${esc(t("reviewTerms"))}</h3>
+    <div>${esc(A.settings.name)} ${esc(t("propose") === "Propose a trade" ? "gives" : "cho")}: <b style="color:var(--ink)">${esc(sideText(deal.left))}</b></div>
+    <div>${esc(B.settings.name)} ${esc(t("propose") === "Propose a trade" ? "gives" : "cho")}: <b style="color:var(--ink)">${esc(sideText(deal.right))}</b></div>
+    ${myTurn() ? `<div class="row" style="margin-top:.5rem"><button class="mini good" id="revYes" type="button">${esc(t("accept"))}</button><button class="mini bad" id="revNo" type="button">${esc(t("decline"))}</button></div>` : ""}</div>`;
+  const y = el.querySelector("#revYes"), n = el.querySelector("#revNo");
+  if (y) y.addEventListener("click", () => { subMode = null; dispatch({ Reply: true }); });
+  if (n) n.addEventListener("click", () => { subMode = null; dispatch({ Reply: false }); });
+}
+function renderAssetsPanel(keep) {
+  if (!keep) subMode = "assets";
+  const el = $("subPanel"), seat = view.actor;
+  const owned = view.game.titles.map((tt, i) => [tt, i]).filter(([tt]) => tt.owner === seat);
+  let h = `<div class="subpanel"><h3>${esc(t("manage"))} — ${esc(actorPlayer().settings.name)} · ${money(actorPlayer().cash)}</h3>`;
+  if (!owned.length) h += `<p style="color:var(--dim)">${esc(t("nothingToTrade"))}</p>`;
+  owned.forEach(([tt, i]) => {
+    h += `<div class="assetrow"><span class="an">${esc(CAT.tiles[i].name)}${tt.mortgaged ? " · " + t("mortgaged") : ""} · ${levelName(tt.costs.length)}</span>${assetButtons(i, view.deeds[i].actions) || '<span style="color:var(--dim)">—</span>'}</div>`;
+  });
+  h += `<div class="row" style="margin-top:.5rem"><button class="mini" id="assetsClose" type="button">${esc(t("close"))}</button></div></div>`;
+  el.innerHTML = h;
+  wireManage(el);
+  el.querySelector("#assetsClose").addEventListener("click", () => { subMode = null; renderSub(); });
+}
+function standings() {
+  return view.game.players.map((p, s) => {
+    let worth = p.cash;
+    view.game.titles.forEach((tt, i) => { if (tt.owner === s) worth += CAT.tiles[i].price; });
+    return { s, worth };
+  }).sort((a, b) => b.worth - a.worth);
+}
+function renderResultsPanel(keep) {
+  if (!keep) subMode = "results";
+  const el = $("subPanel");
+  const rows = standings().map(({ s, worth }, k) => {
+    const p = view.game.players[s];
+    return `<div class="assetrow"><span class="an">${k + 1}. ${esc(p.settings.name)}${p.out ? " · " + t("out") : ""}</span><span>${money(p.cash)} · ${money(worth)}</span></div>`;
+  }).join("");
+  el.innerHTML = `<div class="subpanel"><h3>${esc(t("results"))}</h3>${rows}<div class="row" style="margin-top:.5rem"><button class="mini" id="resClose" type="button">${esc(t("close"))}</button></div></div>`;
+  el.querySelector("#resClose").addEventListener("click", () => { subMode = null; renderSub(); });
+}
+function renderRoster() {
+  $("roster").innerHTML = view.game.players.map((p, s) => {
+    const props = view.game.titles.filter((tt) => tt.owner === s).length;
+    const tags = [];
+    if (mode === "online" && s === mySeat) tags.push(t("you"));
+    if (p.settings.bot) tags.push(t("bot"));
+    if (s === view.actor && phaseName() !== "Won") tags.push("▶ " + t("turnNow"));
+    return `<div class="prow ${p.out ? "out" : ""}">${tokenSvg(p.settings.token)}
+      <span><span class="pn">${esc(p.settings.name)}</span> <span class="pd">${esc(CAT.tiles[p.pos].name)} · ${props} ${esc(t("deed"))}${p.cards.length ? " · " + p.cards.length + " " + esc(t("jailCards")) : ""}${p.jail != null ? " · Jail" : ""}</span></span>
+      ${tags.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}
+      <span class="pc">${p.out ? t("out") : money(p.cash)}</span></div>`;
+  }).join("");
+}
+function renderJournal() {
+  $("journal").innerHTML = view.game.history.slice(0, 14).map((e) =>
+    `<div><span class="jt">${esc(e.text[lang])}</span>${e.detail[lang] ? `<div class="jd">${esc(e.detail[lang])}</div>` : ""}</div>`).join("");
+}
+function renderGame() {
+  if (!view) return;
+  renderBoard(); positionPawns(); renderDecision(); renderRoster(); renderJournal(); renderDeed();
+}
+
+/* ---------- trade creation ---------- */
+function openTradeCreate() {
+  const panel = $("tradePanel");
+  const me = view.actor;
+  const others = view.game.players.map((p, s) => s).filter((s) => s !== me && !view.game.players[s].out);
+  const myTitles = view.players[me].titles;
+  const myCards = view.game.players[me].cards;
+  panel.innerHTML = `<h2 style="color:var(--gold);margin:.1rem 0 .6rem">${esc(t("propose"))}</h2>
+    <div class="row" style="margin-bottom:.5rem"><label>${esc(t("offerTo"))}
+      <select id="tradePartner">${others.map((s) => `<option value="${s}">${esc(view.game.players[s].settings.name)}</option>`).join("")}</select></label></div>
+    <div id="tradeBody"></div>`;
+  const draw = () => {
+    const partner = +panel.querySelector("#tradePartner").value;
+    const pTitles = view.players[partner].titles;
+    const pCards = view.game.players[partner].cards;
+    const check = (list, mine) => list.length
+      ? `<div class="checkrow">${list.map((x) => x && typeof x === "number"
+          ? `<label><input type="checkbox" data-${mine ? "my" : "pt"}="${x}"> ${esc(CAT.tiles[x].name)}</label>`
+          : `<label><input type="checkbox" data-${mine ? "myc" : "pc"}="${x}"> ${esc(t("jailCards"))}</label>`).join("")}</div>`
+      : `<span style="color:var(--dim)">—</span>`;
+    panel.querySelector("#tradeBody").innerHTML = `
+      <div style="margin:.4rem 0"><b style="color:var(--ink)">${esc(view.game.players[me].settings.name)}</b> ${esc(t("cashGive"))} <input class="numin" id="giveCash" type="number" min="0" value="0"></div>
+      ${check(myTitles, true)}${check(myCards.map((c) => "card" + c), true)}
+      <div style="margin:.5rem 0"><b style="color:var(--ink)">${esc(view.game.players[partner].settings.name)}</b> ${esc(t("cashAsk"))} <input class="numin" id="askCash" type="number" min="0" value="0"></div>
+      ${check(pTitles, false)}${check(pCards.map((c) => "card" + c), false)}
+      <div class="row" style="margin-top:.6rem"><button class="mini good" id="sendTrade" type="button">${esc(t("sendOffer"))}</button>
+      <button class="mini" id="closeTrade" type="button">${esc(t("close"))}</button></div>`;
+    const grab = (attr) => [...panel.querySelectorAll(`[data-${attr}]`)].map((el) => el.checked ? +el.dataset[attr] : null).filter((v) => v != null);
+    const grabCards = (attr) => [...panel.querySelectorAll(`[data-${attr}]`)].map((el) => el.checked ? +el.dataset[attr].slice(4) : null).filter((v) => v != null);
+    panel.querySelector("#sendTrade").addEventListener("click", () => {
+      const deal = {
+        a: me, b: partner,
+        left: { cash: Math.max(0, +panel.querySelector("#giveCash").value || 0), titles: grab("my"), cards: grabCards("myc") },
+        right: { cash: Math.max(0, +panel.querySelector("#askCash").value || 0), titles: grab("pt"), cards: grabCards("pc") },
+      };
+      panel.classList.add("hidden");
+      dispatch({ Offer: deal });
+    });
+    panel.querySelector("#closeTrade").addEventListener("click", () => panel.classList.add("hidden"));
+  };
+  panel.querySelector("#tradePartner").addEventListener("change", draw);
+  draw();
+  panel.classList.remove("hidden");
+}
+
+/* ---------- dispatch ---------- */
+function saveLocal() { try { localStorage.setItem("tycoon.save", JSON.stringify(view.game)); } catch {} }
+async function doLocalAct(action) {
+  const turnSeat = view.game.turn;
+  const fromPos = view.game.players[turnSeat].pos;
+  const pn = phaseName();
+  if (["Opening", "Roll", "Jail", "Utility"].includes(pn)) {
+    rolling = true; renderDice();
+    await sleep(action === "bot" ? 700 : 850);
+    rolling = false;
+  }
+  let executed = null;
+  try {
+    executed = JSON.parse(table.act(action === "bot" ? "bot" : JSON.stringify(action)));
+  } catch (e) {
+    notice(String(e && e.message ? e.message : e));
+    renderDecision();
+    return;
+  }
+  notice("");
+  view = JSON.parse(table.view());
+  saveLocal();
+  confirmAction = null;
+  renderGame();
+  const moved = view.game.players[turnSeat];
+  if (moved && moved.pos !== fromPos) {
+    await animatePawn(turnSeat, fromPos, moved.pos);
+  }
+  void executed;
+  botLoop();
+}
+function dispatch(action) {
+  if (busy) return;
+  if (mode === "online") {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    mySeq += 1;
+    try { ws.send(encode(JSON.stringify({ Act: { seq: mySeq, action } }))); }
+    catch (e) { notice(String(e)); }
+    return;
+  }
+  busy = true; renderDecision();
+  doLocalAct(action).finally(() => { busy = false; renderDecision(); });
+}
+async function botLoop() {
+  if (mode !== "local" || botRunning || !table || !view) return;
+  botRunning = true;
+  try {
+    let guard = 0;
+    while (table && view && phaseName() !== "Won" && guard++ < 400) {
+      if (!view.game.players[view.actor].settings.bot) break;
+      await sleep(620);
+      if (!table || mode !== "local") break;
+      busy = true;
+      await doLocalAct("bot");
+      busy = false;
+    }
+  } finally { botRunning = false; renderDecision(); }
+}
+
+/* ---------- flow ---------- */
+function show(id) { $(id).classList.remove("hidden"); }
+function hide(id) { $(id).classList.add("hidden"); }
+function enterGame() {
+  hide("setupView"); hide("onlineView"); show("gameView");
+  buildBoard();
+  if (selTile == null) selTile = view.game.players[view.actor].pos;
+  renderGame();
+  window.scrollTo({ top: 0 });
+}
+function backToSetup() {
+  table = null; view = null; onlineGame = null; selTile = null; subMode = null; confirmAction = null;
+  hide("gameView"); hide("onlineView"); show("setupView");
+  document.querySelectorAll("#tabLocal").forEach((b) => b.classList.add("on"));
+  document.querySelectorAll("#tabOnline").forEach((b) => b.classList.remove("on"));
+  refreshContinue();
+}
+function startLocalGame(restored) {
+  mode = "local";
+  if (!restored) {
+    try {
+      const settings = seats.map((s) => ({ name: s.name.trim() || "Player", bot: !!s.bot, token: s.token }));
+      table = Table.create(JSON.stringify(settings), JSON.stringify(rulesState));
+    } catch (e) { notice(String(e && e.message ? e.message : e)); return; }
+  }
+  view = JSON.parse(table.view());
+  saveLocal();
+  enterGame();
+  botLoop();
+}
+function refreshContinue() {
+  const raw = localStorage.getItem("tycoon.save");
+  let ok = false;
+  if (raw) {
+    try { const probe = Table.restore(raw); const v = JSON.parse(probe.view()); $("continueInfo").textContent = `${t("savedGame")}: ${v.game.players.map((p) => p.settings.name).join(", ")} · ${t("journal")} ${v.game.turn_no}`; ok = true; } catch {}
+  }
+  $("continueRow").classList.toggle("hidden", !ok);
+}
+
+/* ---------- online ---------- */
+function wsUrl(raw) {
   let a = raw.trim();
   if (!a) return null;
   if (/^https:\/\//i.test(a)) a = "wss://" + a.slice(8);
   else if (/^http:\/\//i.test(a)) a = "ws://" + a.slice(7);
-  else if (!/^wss?:\/\//i.test(a)) {
-    a = (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(a) ? "ws://" : "wss://") + a;
-  }
-  a = a.replace(/\/+$/, "");
-  if (!a.endsWith("/pty")) a += "/pty";
-  if (name) a += "?name=" + encodeURIComponent(name);
-  return a;
+  else if (!/^wss?:\/\//i.test(a)) a = (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(a) ? "ws://" : "wss://") + a;
+  return a.replace(/\/+$/, "").replace(/\/pty(\?.*)?$/, "");
 }
-
-function connect() {
-  const url = wsUrl(addressEl.value, nameEl.value.trim());
-  if (!url) {
-    setStatus("Enter the address your host shared first.", "err");
-    addressEl.focus();
-    return;
-  }
-  disconnect(false);
-  setStatus("Connecting to " + url + " …", "");
+function sendMsg(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(encode(JSON.stringify(obj))); }
+function setConnStatus(s) { $("connStatus").textContent = s; }
+function renderLobby() {
+  $("lobbyCard").classList.remove("hidden");
+  $("lobbySeats").innerHTML = (lobbySeats || []).map((s) => `
+    <div class="lobbyseat">${tokenSvg(s.token)}<b style="color:var(--ink)">${esc(s.name)}</b>
+    <span class="st ${s.state}">${esc(s.state)}</span>${s.host ? '<span class="tag" style="background:var(--gold);color:#101d1e;border-radius:999px;padding:.05rem .5rem;font-weight:800">HOST</span>' : ""}
+    <span style="color:var(--dim)">${esc(CAT.tokens[s.token].name)}</span></div>`).join("");
+  const dis = !isHost;
+  $("addBotBtn").disabled = dis; $("rmBotBtn").disabled = dis; $("startOnline").disabled = dis;
+  $("renameBtn").disabled = mySeat == null; $("tokPrev").disabled = mySeat == null; $("tokNext").disabled = mySeat == null;
+}
+function connectOnline() {
+  const url = wsUrl($("address").value);
+  if (!url) { notice(t("badAddress")); $("address").focus(); return; }
+  disconnectOnline(true);
+  setConnStatus(t("connecting"));
   ws = new WebSocket(url);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => {
-    setStatus("Connected — you are in the room. Click the terminal and play; the host starts the game when everyone is seated.", "on");
-    toggleEl.textContent = "Disconnect";
-    fit.fit();
-    sendResize();
-    term.focus();
+    $("connBtn").textContent = t("disconnect");
+    sendMsg({ Hello: { version: CAT.version, name: $("pname").value.trim() || "Player", token: seatToken } });
   };
-  ws.onmessage = (event) => {
-    if (event.data instanceof ArrayBuffer) term.write(new Uint8Array(event.data));
-    else term.write(String(event.data));
+  ws.onmessage = (ev) => {
+    if (!(ev.data instanceof ArrayBuffer)) return;
+    let msg;
+    try { msg = JSON.parse(decode(new Uint8Array(ev.data))); } catch { return; }
+    const key = Object.keys(msg)[0], val = msg[key];
+    if (key === "Welcome") {
+      mySeat = val.seat; isHost = !!val.host; mySeq = val.seq || 0;
+      if (val.token) { seatToken = val.token; localStorage.setItem("tycoon.seatToken", val.token); }
+      setConnStatus(mySeat == null ? t("connectedWatch") : t("connectedLobby"));
+      renderLobby();
+    } else if (key === "Lobby") {
+      lobbySeats = val.seats; renderLobby();
+    } else if (key === "State") {
+      onlineGame = val.game;
+      view = JSON.parse(view_of(JSON.stringify(onlineGame)));
+      mode = "online";
+      if (val.roll) { rolling = true; renderGame(); setTimeout(() => { rolling = false; renderGame(); }, 800); }
+      else renderGame();
+      enterGame();
+    } else if (key === "Reject") notice(val.reason);
+    else if (key === "Notice") notice(val.text);
   };
-  ws.onerror = () => setStatus("Could not reach that address. Check it with your host, then try again.", "err");
-  ws.onclose = (event) => {
-    if (ws) term.writeln("\r\n[disconnected]");
+  ws.onerror = () => setConnStatus(t("reachFail"));
+  ws.onclose = (ev) => {
     ws = null;
-    toggleEl.textContent = "Connect";
-    setStatus(
-      event.reason
-        ? "Disconnected: " + event.reason
-        : "Disconnected. If the terminal shows scrambled text, the host's game is an older build that cannot serve browsers yet — ask the host to restart it with the latest build.",
-      event.reason ? "err" : "",
-    );
+    $("connBtn").textContent = t("connect");
+    setConnStatus(ev.reason ? `${t("disconnected")} ${ev.reason}` : t("disconnected"));
   };
 }
-
-function disconnect(announce = true) {
-  if (ws) {
-    const old = ws;
-    ws = null;
-    old.close();
-    if (announce) setStatus("Disconnected.", "");
-  }
+function disconnectOnline(silent) {
+  if (ws) { const old = ws; ws = null; try { old.close(); } catch {} }
+  if (!silent) setConnStatus(t("disconnected"));
+  $("connBtn").textContent = t("connect");
 }
 
-formEl.addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (ws) disconnect();
-  else connect();
+/* ---------- wiring ---------- */
+$("tabLocal").addEventListener("click", () => {
+  $("tabLocal").classList.add("on"); $("tabOnline").classList.remove("on");
+  hide("onlineView"); hide("gameView"); show("setupView"); refreshContinue();
 });
-document.getElementById("termwrap").addEventListener("click", () => term.focus());
+$("tabOnline").addEventListener("click", () => {
+  $("tabOnline").classList.add("on"); $("tabLocal").classList.remove("on");
+  hide("setupView"); hide("gameView"); show("onlineView");
+});
+$("langBtn").addEventListener("click", () => {
+  lang = lang === "en" ? "vi" : "en";
+  localStorage.setItem("tycoon.lang", lang);
+  CAT = JSON.parse(catalogue(lang === "en"));
+  applyI18n(); renderSeats(); renderRules(); refreshContinue();
+  if (table && view) { view = JSON.parse(table.view()); renderGame(); }
+  else if (onlineGame) { view = JSON.parse(view_of(JSON.stringify(onlineGame))); renderGame(); }
+  if (lobbySeats) renderLobby();
+});
+$("seatMinus").addEventListener("click", () => { if (seats.length > 2) { seats.pop(); renderSeats(); } });
+$("seatPlus").addEventListener("click", () => {
+  if (seats.length >= 6) return;
+  const base = CAT.players[seats.length];
+  const used = new Set(seats.map((s) => s.token));
+  let token = base.token; while (used.has(token)) token = (token + 1) % 6;
+  seats.push({ name: base.name, bot: true, token });
+  renderSeats();
+});
+$("presetTable").addEventListener("click", () => { rulesState = { ...CAT.rules }; renderRules(); });
+$("presetClassic").addEventListener("click", () => { rulesState = { ...CAT.classic }; renderRules(); });
+$("startCash").addEventListener("change", (e) => { rulesState.start_cash = +e.target.value; });
+$("startLocal").addEventListener("click", () => { notice(""); startLocalGame(false); });
+$("continueBtn").addEventListener("click", () => {
+  const raw = localStorage.getItem("tycoon.save");
+  if (!raw) return;
+  try { table = Table.restore(raw); } catch (e) { notice(String(e)); return; }
+  startLocalGame(true);
+});
+$("newGameBtn").addEventListener("click", () => backToSetup());
+$("assetsBtn").addEventListener("click", () => renderAssetsPanel());
+$("tradeBtn").addEventListener("click", () => openTradeCreate());
+$("joinForm").addEventListener("submit", (e) => { e.preventDefault(); if (ws) disconnectOnline(); else connectOnline(); });
+$("renameBtn").addEventListener("click", () => sendMsg({ Rename: $("renameIn").value.trim() || "Player" }));
+$("tokPrev").addEventListener("click", () => sendMsg({ Token: false }));
+$("tokNext").addEventListener("click", () => sendMsg({ Token: true }));
+$("addBotBtn").addEventListener("click", () => sendMsg("AddBot"));
+$("rmBotBtn").addEventListener("click", () => sendMsg("RemoveBot"));
+$("startOnline").addEventListener("click", () => {
+  if (!lobbySeats || lobbySeats.length < 2) { notice(t("startNeeds2")); return; }
+  sendMsg("Start");
+});
+
+applyI18n();
+renderSeats();
+renderRules();
+{ const saved = localStorage.getItem("tycoon.lang"); if (saved) { applyI18n(); } }
+refreshContinue();
+window.__tycoon = {
+  view: () => view, mode: () => mode, lang: () => lang,
+  act: (a) => dispatch(a), startLocal: () => startLocalGame(false),
+  connect: () => connectOnline(),
+};
 </script>
 </body>
 </html>

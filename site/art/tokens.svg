@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="token0" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Top hat</title>
+    <path fill="#241d19" d="M5 2h14v1h1v6h-1v7h4v4h-2v1H3v-1H1v-4h4V9H4V3h1z"/>
+    <path fill="#efbe69" d="M6 3h12v1h1v4h-1v9h4v2h-2v1H4v-1H2v-2h4V8H5V4h1z"/>
+    <path fill="#b5733b" d="M16 4h3v4h-1v9h-3V8h1zM3 19h17v1H3zM19 17h3v2h-3z"/>
+    <path fill="#553322" d="M6 12h12v3H6z"/>
+    <path fill="#ffdf96" d="M6 4h4v4H9v4H6zM6 15h3v2H6zM13 12h3v3h-3z"/>
+    <path fill="#fff4dc" d="M6 3h10v1H6zM6 4h2v4H6zM7 8h1v3H7zM2 17h12v1H2z"/>
+  </symbol>
+
+  <symbol id="token1" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Race car</title>
+    <path fill="#09191c" d="M0 7h6v2H5v1h2V8h2V6h6v1h2v2h2v2h3v1h2v6h-2v2h-6v-2H9v2H3v-2H1v-2H0z"/>
+    <path fill="#7bd8ba" d="M1 8h4v1H4v2h4V9h2V7h5v1h1v1h1v1h1v2h4v1h1v4H1z"/>
+    <path fill="#398d7c" d="M1 15h22v2H1zM2 9h2v2H2zM8 11h2v1H8z"/>
+    <path fill="#183033" d="M10 11V9h1V8h3v1h2v2zM3 14h1v-1h4v1h1v4H8v1H4v-1H3zM16 14h1v-1h4v1h1v4h-1v1h-4v-1h-1z"/>
+    <path fill="#7bd8ba" d="M4 15h1v-1h2v1h1v2H7v1H5v-1H4zM17 15h1v-1h2v1h1v2h-1v1h-2v-1h-1z"/>
+    <path fill="#e1fff0" d="M1 8h4v1H1zM10 7h5v1h-5zM8 9h2v2H8zM2 11h5v1H2zM11 12h3v3h-3zM18 12h4v1h-4zM5 15h2v2H5zM18 15h2v2h-2z"/>
+    <path fill="#ffdb88" d="M21 13h2v2h-2z"/>
+  </symbol>
+
+  <symbol id="token2" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Ship</title>
+    <path fill="#311e24" d="M10 1h7v4h-2v1h2v2h2v2h2v2h1v3h2v3h-2v2h-2v2H4v-2H2v-2H0v-3h2v-3h2v-2h2V8h2V6h2z"/>
+    <path fill="#ff9c8e" d="M11 2h5v2h-4v12h11v1h-2v2h-2v2H5v-2H3v-2H1v-1h10zM9 7v7H3v-1h2v-2h2V9h1V7z"/>
+    <path fill="#fff4dc" d="M13 5h1v2h2v2h2v2h2v2h1v1h-8zM9 7v4H7V9h1V7zM1 16h20v1H1z"/>
+    <path fill="#ffc9a6" d="M13 12h4v1h4v1h-8z"/>
+    <path fill="#c45952" d="M3 17h18v2h-2v2H5v-1h12v-2H3zM7 13h2v1H5v-1z"/>
+    <path fill="#fff4dc" d="M6 18h2v2H6zM10 18h2v2h-2zM14 18h2v2h-2z"/>
+  </symbol>
+
+  <symbol id="token3" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Boot</title>
+    <path fill="#101e31" d="M3 2h12v5h-1v4h2v2h4v1h2v2h1v5h-2v1H10v-1H9v1H2v-6h1V7H2V2z"/>
+    <path fill="#a7c6f5" d="M3 3h11v3h-1v6h2v2h5v1h1v1h1v4h-2v1h-9v-1H8v1H3v-5h1V6H3z"/>
+    <path fill="#6089be" d="M3 5h11v1H3zM10 6h3v6h2v2h2v1h-4v-1h-2v-2h-1zM4 15h3v1h2v2H3v-2h1zM20 16h2v2h-2z"/>
+    <path fill="#284367" d="M3 18h19v2h-2v1h-9v-1H8v1H3zM9 7h4v1H9zM9 10h4v1H9zM10 13h4v1h-4z"/>
+    <path fill="#ecf6ff" d="M3 3h9v1H3zM4 6h2v8H4zM15 14h5v1h-5zM14 15h3v1h-3zM3 18h4v1H3zM10 18h11v1H10z"/>
+  </symbol>
+
+  <symbol id="token4" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Dog</title>
+    <path fill="#271d32" d="M1 6h3v2h1v2h6V6h2V2h3v2h3V2h2v6h3v5h-2v1h-4v7h-1v1h-5v-4H9v4H3V11H1z"/>
+    <path fill="#e3b5ed" d="M2 7h1v2h1v2h8V7h2V3h1v2h1v1h3V5h1v4h3v3h-2v1h-4v7h-1v1h-3v-4H8v4H4V10H2z"/>
+    <path fill="#a16cb2" d="M14 6h2v2h1v2h-3zM4 15h2v4H5v2H4zM7 16h6v1H7zM13 16h2v4h-2zM16 13h1v6h-1zM19 12h2v1h-2z"/>
+    <path fill="#3a2442" d="M18 8h2v2h-2zM21 9h2v2h-2zM12 12h2v1h3v2h-3v-1h-2z"/>
+    <path fill="#ffdc90" d="M15 14h2v2h-2z"/>
+    <path fill="#fff0fb" d="M2 7h1v2H2zM4 11h7v1H4zM12 7h2v3h-2zM14 3h1v3h-1zM16 6h3v1h-3zM6 20h2v1H6zM14 20h2v1h-2z"/>
+  </symbol>
+
+  <symbol id="token5" viewBox="0 0 24 24" shape-rendering="crispEdges">
+    <title>Thimble</title>
+    <path fill="#232c1c" d="M8 2h8v1h2v2h1v5h1v5h1v2h1v4h-2v1H4v-1H2v-4h1v-2h1v-5h1V5h1V3h2z"/>
+    <path fill="#d4e68c" d="M8 3h8v1h1v1h1v5h1v5h1v3h1v2h-2v1H5v-1H3v-2h1v-3h1v-5h1V5h1V4h1z"/>
+    <path fill="#91aa59" d="M15 4h2v1h1v5h1v5h1v3h-4v-8h-1zM3 19h18v1h-2v1H5v-1H3z"/>
+    <path fill="#526835" d="M9 6h2v2H9zM13 6h2v2h-2zM7 9h2v2H7zM11 9h2v2h-2zM15 9h2v2h-2zM9 12h2v2H9zM13 12h2v2h-2zM4 16h16v1H4z"/>
+    <path fill="#fcffce" d="M8 3h7v1H8zM7 4h2v2H7zM6 6h2v3H6zM5 11h2v4H5zM3 18h13v1H3z"/>
+  </symbol>
+</svg>

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="200" viewBox="0 0 240 80" shape-rendering="crispEdges" role="img" aria-labelledby="title desc">
+  <title id="title">TYCOON</title>
+  <desc id="desc">A mint steam train crosses a river at sunset between two towers with golden windows.</desc>
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#183033"/>
+      <stop offset=".36" stop-color="#315456"/>
+      <stop offset=".67" stop-color="#aa6261"/>
+      <stop offset=".85" stop-color="#ff9c8e"/>
+      <stop offset="1" stop-color="#efbe69"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff4dc"/>
+      <stop offset=".1" stop-color="#ffe6a7"/>
+      <stop offset=".48" stop-color="#f2c477"/>
+      <stop offset=".48" stop-color="#e8a854"/>
+      <stop offset=".85" stop-color="#efbe69"/>
+      <stop offset="1" stop-color="#ffe5a2"/>
+    </linearGradient>
+
+    <path id="letters" fill-rule="evenodd" d="
+      M53 15h19v6h-2v-2h-5v21h-5V19h-5v2h-2z
+      M76 15h5v5h2v4h1v2h3v-2h1v-4h2v-5h5v6h-2v4h-2v3h-2v2h-1v10h-5V30h-1v-2h-2v-3h-2v-4h-2z
+      M103 15h11v1h2v2h2v6h-5v-4h-1v-1h-7v1h-1v15h1v1h7v-1h1v-4h5v6h-2v2h-2v1h-11v-1h-2v-2h-2V18h2v-2h2z
+      M126 15h11v1h2v2h2v19h-2v2h-2v1h-11v-1h-2v-2h-2V18h2v-2h2z M128 19v1h-1v15h1v1h7v-1h1V20h-1v-1z
+      M149 15h11v1h2v2h2v19h-2v2h-2v1h-11v-1h-2v-2h-2V18h2v-2h2z M151 19v1h-1v15h1v1h7v-1h1V20h-1v-1z
+      M168 15h5v3h2v3h2v3h2v3h2v3h2V15h4v25h-5v-3h-2v-3h-2v-3h-2v-3h-2v-3h-2v15h-4z"/>
+
+    <g id="coach">
+      <path fill="#0c2024" d="M0 1h1V0h28v1h1v2h-1v7h2v2H0v-2h1V3H0zM3 12h6v1H3zM21 12h6v1h-6z"/>
+      <path fill="#397876" d="M1 1h28v1H1zM1 3h28v7H1z"/>
+      <path fill="#7bd8ba" d="M2 0h25v1H2zM1 3h28v1H1zM1 8h28v1H1zM3 4h1v4H3zM26 4h1v4h-1z"/>
+      <path fill="#ff9c8e" d="M1 9h28v1H1z"/>
+      <path fill="#ffcf78" d="M5 4h3v3H5zM9 4h3v3H9zM13 4h4v3h-4zM18 4h3v3h-3zM22 4h3v3h-3z"/>
+      <path fill="#fff4dc" d="M5 4h3v1H5zM9 4h3v2H9zM13 4h4v1h-4zM18 4h3v1h-3zM22 4h3v2h-3z"/>
+      <path fill="#508786" d="M4 11h3v1H4zM22 11h3v1h-3z"/>
+    </g>
+    <g id="arch">
+      <path fill="#0a191c" d="M0 0h24v9h-2V6h-2V4h-3V3H7v1H4v2H2v3H0z"/>
+      <path fill="#305050" d="M0 6h1V4h2V3h2V2h14v1H6v1H4v1H2v2H1v2H0z"/>
+      <path fill="#538984" d="M6 2h6v1H6zM4 3h2v1H4z"/>
+    </g>
+  </defs>
+
+  <!-- Broken bands of twilight leave the corners open to the board. -->
+  <path fill="url(#dusk)" d="M93 3h51v2h21v2h15v3h12v3h10v4h7v6h8v6h6v7h6v9h4v17H7V48h5V38h6v-7h7v-8h8v-6h8v-4h11v-3h13V7h14V5h14z"/>
+  <path fill="#476665" d="M23 20h13v1H23zM45 14h18v1H45zM35 16h9v1h-9zM60 10h13v1H60zM70 8h8v1h-8zM165 10h19v1h-19zM188 15h15v1h-15zM211 24h9v1h-9z"/>
+  <path fill="#bd7568" d="M15 37h38v1H15zM21 34h12v1H21zM183 39h47v2h-47zM201 32h18v1h-18zM189 34h19v1h-19zM76 44h86v2H76z"/>
+  <path fill="#ffae83" d="M103 39h34v3h3v4h2v3H98v-3h2v-4h3zM98 50h44v3H98zM99 55h42v4H99zM18 46h41v1H18zM155 45h32v1h-32zM53 50h26v1H53zM182 49h35v1h-35z"/>
+  <path fill="#ffdf92" d="M106 42h28v2h3v3h2v2h-38v-2h2v-3h3zM100 50h40v3h-40zM101 55h38v3h-38z"/>
+  <path fill="#7bd8ba" d="M9 38h1v1H9zM17 25h1v1h-1zM28 13h1v1h-1zM49 6h1v1h-1zM79 3h1v1h-1zM154 2h1v1h-1zM175 5h1v1h-1zM212 11h1v1h-1zM231 32h1v1h-1zM222 19h1v1h-1z"/>
+  <path fill="#ffe5a2" d="M19 15h1v2h1v1h-1v2h-1v-2h-1v-1h1zM53 9h1v1h-1zM67 3h1v1h-1zM182 5h1v1h-1zM192 6h1v2h1v1h-1v2h-1V9h-1V8h1zM217 16h1v1h-1zM227 23h1v2h1v1h-1v2h-1v-2h-1v-1h1z"/>
+
+  <!-- The two towers catch the last light on opposite faces. -->
+  <path fill="#6a5052" d="M6 65V54h5v-6h7v4h7v-9h7v4h23v-5h5v4h7v5h4v-4h9v5h5v-7h6v4h6v4h6v-6h5v4h4v5h11v-4h7v-4h6v5h5v-7h7v3h11v-5h6v6h6v-3h7v-4h12v7h21v-6h8v6h5v-3h4v7h6v11z"/>
+  <path fill="#305054" d="M6 65V45h6V34h4v-4h4v4h4v20h17V37h4v-5h5v17h6v-4h8v8h10v-4h4v-2h4v7h10v-2h11v6h28v-3h8v-4h8v4h9v-9h5v-2h8v11h6v-6h6v-2h6v7h3V36h5v-5h6v15h12V33h4v-5h5v4h3v14h7v19z"/>
+  <path fill="#67918a" d="M12 34h12v1H12zM21 35h3v17h-3zM44 33h6v1h-6zM47 37h2v7h-2zM56 45h8v1h-8zM79 47h3v1h-3zM156 46h2v8h-2zM190 36h2v17h-2zM213 33h2v15h-2zM217 28h5v1h-5z"/>
+  <path fill="#efbe69" d="M14 37h2v2h-2zM18 37h2v2h-2zM14 41h2v2h-2zM18 45h2v2h-2zM43 39h2v2h-2zM43 43h2v2h-2zM58 48h2v2h-2zM62 48h1v2h-1zM77 50h2v2h-2zM87 47h2v1h-2zM162 47h2v2h-2zM166 47h1v2h-1zM183 49h2v2h-2zM194 38h2v2h-2zM194 42h2v2h-2zM217 36h2v2h-2zM221 36h2v2h-2zM221 40h2v2h-2zM217 44h2v2h-2z"/>
+
+  <path fill="#12272c" d="M23 65V29h3v-7h3v-5h2v-5h2V5h1v7h2v5h2v5h3v7h2v36z"/>
+  <path fill="#2e5959" d="M25 30h3v-7h3v-5h5v5h3v7h2v31H25z"/>
+  <path fill="#599889" d="M33 11h1v5h-1zM31 17h5v1h-5zM28 22h11v1H28zM26 29h15v1H26zM39 24h1v4h-1zM41 30h1v15h-1zM37 30h1v21h-1zM29 30h1v22h-1z"/>
+  <path fill="#102329" d="M31 25h5v28h-5zM26 32h2v21h-2zM39 32h2v21h-2z"/>
+  <path fill="#f2c477" d="M33 12h1v4h-1zM32 18h3v3h-3zM29 23h1v4h-1zM37 23h1v4h-1zM32 24h3v5h-3zM32 31h1v6h-1zM34 31h1v6h-1zM32 40h1v4h-1zM34 40h1v4h-1zM26 32h2v3h-2zM26 40h2v3h-2zM39 32h2v3h-2zM39 36h2v3h-2zM39 45h2v3h-2z"/>
+  <path fill="#ff9c8e" d="M33 4h1v2h-1zM31 21h5v1h-5zM32 47h3v2h-3z"/>
+
+  <path fill="#132a2f" d="M196 62V26h2v-4h2v-4h2v-4h2v-4h1V5h1v5h1v4h2v4h2v4h2v4h2v36z"/>
+  <path fill="#306264" d="M198 27h2v-4h2v-4h2v-4h3v4h2v4h2v4h2v31h-15z"/>
+  <path fill="#7bd8ba" d="M205 10h1v5h-1zM204 15h3v2h-3zM202 19h2v2h-2zM207 19h2v2h-2zM200 23h2v2h-2zM209 23h2v2h-2zM198 27h2v2h-2zM211 27h2v2h-2zM197 29h1v16h-1zM200 31h1v15h-1zM210 31h1v20h-1z"/>
+  <path fill="#12272c" d="M202 30h7v23h-7zM203 29v-3h1v-3h3v3h1v3z"/>
+  <path fill="#f2c477" d="M205 17h1v5h-1zM205 25h1v4h-1zM203 31h1v7h-1zM205 31h1v7h-1zM207 31h1v7h-1zM203 40h1v6h-1zM205 40h1v6h-1zM207 40h1v6h-1zM198 33h1v3h-1zM198 41h1v3h-1zM212 37h1v3h-1zM212 41h1v3h-1z"/>
+  <path fill="#ff9c8e" d="M205 5h1v2h-1zM202 29h7v1h-7zM203 48h5v3h-5z"/>
+
+  <!-- Waterfront, station platforms and signal lamps. -->
+  <path fill="#12272c" d="M3 67V54h4v-6h9v3h4v-5h7v9h8v-4h6v-5h10v4h4v7h11v7h105v-9h6v-3h8v6h4V46h10v5h4v4h7v-8h10v5h4v-8h7v9h4v6h3v8z"/>
+  <path fill="#4b8279" d="M4 54h12v1H4zM7 48h9v1H7zM20 46h7v1h-7zM35 51h7v1h-7zM41 46h10v1H41zM189 46h10v1h-10zM210 47h10v1h-10zM224 44h7v1h-7zM227 53h8v1h-8z"/>
+  <path fill="#f2c477" d="M9 50h2v2H9zM13 50h1v2h-1zM7 57h2v2H7zM11 57h2v2h-2zM22 49h1v3h-1zM25 49h1v3h-1zM37 54h2v2h-2zM43 49h2v4h-2zM47 49h2v4h-2zM191 49h2v3h-2zM195 49h2v3h-2zM212 50h2v2h-2zM216 50h2v2h-2zM212 54h2v2h-2zM226 47h1v3h-1zM229 47h1v3h-1zM230 56h2v2h-2z"/>
+  <path fill="#ff9c8e" d="M18 56h11v2H18zM42 55h9v1h-9zM190 54h10v1h-10zM215 56h8v2h-8z"/>
+  <path fill="#0a191c" d="M1 66v-4h5v-2h6v2h6v-3h4v-2h3v2h5v-1h9v2h6v-2h6v4h16v4h103v-3h7v-3h7v-3h5v2h5v2h7v-3h4v-2h4v2h5v3h10v-2h8v3h7v4z"/>
+  <path fill="#7bd8ba" d="M23 60h2v1h-2zM30 60h6v1h-6zM203 60h5v1h-5zM214 63h9v1h-9z"/>
+
+  <!-- Hand-cut marquee and winged keystone. -->
+  <use xlink:href="#letters" y="2" fill="#0a191c" stroke="#0a191c" stroke-width="4"/>
+  <use xlink:href="#letters" fill="#0a191c" stroke="#0a191c" stroke-width="4"/>
+  <use xlink:href="#letters" y="2" fill="#9b5030"/>
+  <use xlink:href="#letters" fill="url(#gold)"/>
+  <path fill="#fff4dc" d="M53 15h19v1H53zM60 19h1v18h-1zM76 15h1v6h-1zM83 30h1v8h-1zM99 18h1v18h-1zM103 15h11v1h-11zM122 18h1v18h-1zM126 15h11v1h-11zM145 18h1v18h-1zM149 15h11v1h-11zM168 15h1v24h-1zM183 15h1v13h-1z"/>
+  <path fill="#efbe69" d="M80 8h33v1H80zM87 10h28v1H87zM127 8h33v1h-33zM125 10h28v1h-28zM119 4h2v2h2v1h2v2h-2v1h-2v2h-2v-2h-2V9h-2V7h2V6h2z"/>
+  <path fill="#fff4dc" d="M119 6h2v1h1v2h-1v1h-2V9h-1V7h1zM112 7h1v1h-1zM127 7h1v1h-1z"/>
+
+  <!-- Express heading east. -->
+  <path fill="#fbdcb0" d="M150 51v-2h-5v-1h-9v-2h-5v-1h-8v1h-7v1h10v1h5v1h5v1h7v1z"/>
+  <path fill="#fff4dc" d="M146 49h4v1h-4zM136 47h6v1h-6zM126 45h5v1h-5zM111 45h5v1h-5z"/>
+  <use xlink:href="#coach" x="57" y="53"/>
+  <use xlink:href="#coach" x="88" y="53"/>
+  <path fill="#0a191c" d="M118 65V54h2v-2h-1v-1h16v2h-2v3h3v-2h5v2h5v-3h-1v-2h8v2h-1v3h3v1h3v3h-2v1h2v2h2v2h-3v1h-39z"/>
+  <path fill="#397876" d="M120 54h12v6h2v-3h19v1h2v3h-35zM147 53h4v3h-4z"/>
+  <path fill="#7bd8ba" d="M120 52h14v1h-14zM120 54h2v5h9v-5h1v6h-12zM134 57h18v1h-18zM134 59h18v1h-18zM137 55h3v1h-3zM146 52h6v1h-6z"/>
+  <path fill="#ff9c8e" d="M119 61h38v1h-38zM155 62h2v1h-2zM156 63h3v1h-3zM157 64h3v1h-3z"/>
+  <path fill="#ffdc8f" d="M123 54h3v4h-3zM127 54h3v4h-3zM142 57h1v4h-1zM152 57h1v4h-1zM155 57h3v3h-3z"/>
+  <path fill="#fff4dc" d="M123 54h3v2h-3zM127 54h3v1h-3zM156 57h2v2h-2z"/>
+  <path fill="#f2c477" opacity=".4" d="M158 57h5v-1h6v-1h7v7h-7v-1h-6v-1h-5z"/>
+  <path fill="#0a191c" stroke="#6fa59a" d="M122.5 61.5h4v4h-4zM130.5 61.5h4v4h-4zM138.5 61.5h4v4h-4zM147.5 62.5h3v3h-3z"/>
+  <path fill="#ffda8e" d="M124 63h17v1h-17zM148 63h2v1h-2z"/>
+  <path fill="#0a191c" d="M49 66v-9h-1v-2h1v-1h3v1h1v2h-1v9zM180 66V56h-1v-2h1v-1h3v1h1v2h-1v10z"/>
+  <path fill="#ffcf78" d="M49 55h3v2h-3zM180 54h3v2h-3z"/>
+  <path fill="#fff4dc" d="M50 55h1v2h-1zM181 54h1v2h-1z"/>
+
+  <!-- Viaduct and broken reflections. -->
+  <path fill="#203c3e" d="M9 68h222v3h-13v2h-22v2h-22v1H53v-2H30v-2H9z"/>
+  <path fill="#3c6966" d="M16 71h42v1H16zM75 71h29v1H75zM129 71h38v1h-38zM175 72h36v1h-36zM47 74h39v1H47zM94 74h58v1H94zM163 74h15v1h-15zM64 77h15v1H64zM146 77h17v1h-17z"/>
+  <path fill="#c78468" d="M83 72h15v1H83zM109 71h23v1h-23zM142 72h14v1h-14zM100 74h34v1h-34zM111 76h14v1h-14zM116 78h6v1h-6z"/>
+  <path fill="#ffdc8f" d="M114 71h12v1h-12zM111 74h11v1h-11zM119 76h7v1h-7z"/>
+  <use xlink:href="#arch" x="12" y="67"/>
+  <use xlink:href="#arch" x="36" y="67"/>
+  <use xlink:href="#arch" x="60" y="67"/>
+  <use xlink:href="#arch" x="84" y="67"/>
+  <use xlink:href="#arch" x="108" y="67"/>
+  <use xlink:href="#arch" x="132" y="67"/>
+  <use xlink:href="#arch" x="156" y="67"/>
+  <use xlink:href="#arch" x="180" y="67"/>
+  <use xlink:href="#arch" x="204" y="67"/>
+  <path fill="#0a191c" d="M4 66h232v2H4z"/>
+  <path fill="#62938a" d="M4 66h232v1H4z"/>
+  <path fill="#7bd8ba" d="M26 66h27v1H26zM61 66h98v1H61zM184 66h19v1h-19zM25 73h10v1H25zM52 76h5v1h-5zM85 77h10v1H85zM131 76h9v1h-9zM178 76h9v1h-9zM201 74h9v1h-9z"/>
+</svg>

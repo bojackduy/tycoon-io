@@ -1,4 +1,5 @@
 /target/
+/browser/target/
 /*.save.json
 /*.save.json.lock
 /npm-packages/

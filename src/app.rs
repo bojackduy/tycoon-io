@@ -16,7 +16,7 @@ use crate::game::{
 };
 use crate::save;
 
-pub use decision::Choice;
+pub use decision::{Choice, Command};
 pub use pointer::{HitMap, Pointer, SetupAction, Target};
 
 pub const RULE_ROWS: usize = 7;
@@ -140,14 +140,10 @@ impl MenuItem {
     }
 }
 
-pub enum Command {
-    Act(Action),
-    Confirm { action: Action, question: String },
-    Bid,
-    Assets,
-    Review,
-    Setup,
-    Results,
+impl App {
+    pub fn decision(&self) -> decision::Decision {
+        self.game.decision()
+    }
 }
 
 pub enum Modal {

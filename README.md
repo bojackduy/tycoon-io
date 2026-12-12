@@ -74,9 +74,14 @@ The host's game is the only true state: every window sends its actions and recei
 
 ### Play in the browser
 
-Friends without a terminal can play in the browser, in the same room as everyone else — no install, at <https://bojackduy.github.io/tycoon-io/play.html>. Nothing extra to run: tunnel the room port exactly as step 2 above says, and send browser players the same address. (`tycoon-io --web-bridge --room 127.0.0.1:7878` on port 7879 remains available as a separate bridge process if you ever want the room itself off the tunnel.)
+The same engine runs in the browser — no install, at <https://bojackduy.github.io/tycoon-io/play.html>:
 
-Browser players paste the address at the play page (with their name); terminal players paste it into **Join online game** as usual. Each browser player gets their own guest game under a terminal (xterm.js over a PTY) that the room spawns and auto-joins, muted. A browser guest is a full game process on the host's machine, so share the tunnel address only with your players. Note the host game must be built from current source: older builds serve only terminal players on that port, and a browser pointed at one sees scrambled text instead of a seat.
+- **On this device:** create a game right on the page, choose 2–6 seats and mark each one human or bot, adjust the table rules, and play. Everyone shares the screen; your game is saved in the tab.
+- **Join online room:** paste a host's tunnel address and take a seat in their room — the same game as the terminal players, with lobby, bots and trades.
+
+The browser UI is deliberately roomier than the terminal: the turn card names the player, the square and the price, and every choice carries its consequence ("Buy $60 · $1,440 left", "Skip · stays unowned", "Bid from $10…"). The handy parts of that — consequence lines under the turn buttons and plain "waiting for X" headings — also landed in the terminal turn card.
+
+Nothing extra for the host to run: tunnel the room port exactly as step 2 above says, and send browser players the same address. (`tycoon-io --web-bridge --room 127.0.0.1:7878` on port 7879 remains available as a separate bridge process that serves a streamed terminal instead, for older hosts.) Share the tunnel address only with your players.
 
 ![The online room](assets/terminal-lobby.png)
 ![A guest's window during an online game](assets/terminal-online.png)

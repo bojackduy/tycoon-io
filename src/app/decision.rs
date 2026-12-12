@@ -1,19 +1,29 @@
-use crate::data::{BAIL, BOARD, BOARD_LEN, CARDS, Card, money};
-use crate::game::{Action, Phase};
+use crate::data::{AUCTION_START, BAIL, BOARD, BOARD_LEN, CARDS, Card, money};
+use crate::game::{Action, Game, Phase};
 
-use super::{App, Command};
+#[derive(serde::Serialize)]
+pub enum Command {
+    Act(Action),
+    Confirm { action: Action, question: String },
+    Bid,
+    Assets,
+    Review,
+    Setup,
+    Results,
+}
 
 pub type Choice = (String, Command);
 
+#[derive(serde::Serialize)]
 pub struct Decision {
     pub title: &'static str,
     pub detail: String,
     pub choices: Vec<Choice>,
 }
 
-impl App {
+impl Game {
     pub fn decision(&self) -> Decision {
-        let g = &self.game;
+        let g = self;
         let player = &g.players[g.actor()];
         let name = player.name();
         let action = |label: &str, action| (label.to_owned(), Command::Act(action));
@@ -113,8 +123,8 @@ impl App {
                 if player.cash >= land.price {
                     choices.push((
                         tr!(
-                            format!("Mua với giá {}", money(land.price)),
-                            format!("Buy for {}", money(land.price))
+                            format!("Mua {}", money(land.price)),
+                            format!("Buy {}", money(land.price))
                         ),
                         Command::Act(Action::Buy),
                     ));
@@ -122,10 +132,7 @@ impl App {
                 if g.rules.skip {
                     choices.push(action(tr!("Bỏ qua", "Skip"), Action::Skip));
                 }
-                choices.push(action(
-                    tr!("Mở đấu giá", "Put up for auction"),
-                    Action::Auction,
-                ));
+                choices.push(action(tr!("Đấu giá", "Auction"), Action::Auction));
                 if player.cash < land.price && g.asset_ids(g.actor()).next().is_some() {
                     choices.push((
                         tr!(
@@ -180,6 +187,7 @@ impl App {
                 }
                 choices.push(action(tr!("Để sau", "Not now"), Action::Upgrade(false)));
                 let rent = |level: usize| match land.kind {
+                    _ if level == 0 => g.rent(*tile, 1, false),
                     crate::data::Kind::Street(_, rents) => rents[level.min(5)],
                     _ => 0,
                 };
@@ -359,6 +367,55 @@ impl App {
             title,
             detail,
             choices,
+        }
+    }
+
+    pub fn consequence(&self, command: &Command) -> String {
+        let player = &self.players[self.actor()];
+        let balance = |price| {
+            let left = money(player.cash - price);
+            tr!(format!("Còn {left}"), format!("{left} left"))
+        };
+        match (command, &self.phase) {
+            (Command::Act(Action::Buy), Phase::Purchase(id)) => balance(BOARD[*id].price),
+            (Command::Act(Action::Skip), _) => tr!("Đất vẫn trống", "Stays unowned").into(),
+            (Command::Act(Action::Auction), _) => {
+                let min = money(AUCTION_START);
+                tr!(format!("Từ {min}"), format!("From {min}"))
+            }
+            (Command::Act(Action::Upgrade(true)), Phase::Upgrade(id)) => {
+                balance(BOARD[*id].group().unwrap().cost())
+            }
+            (Command::Act(Action::Upgrade(false)), _) => {
+                tr!("Giữ nguyên giá thuê", "Rent stays the same").into()
+            }
+            (Command::Act(Action::End), _) => {
+                let next = (1..=self.players.len())
+                    .map(|i| &self.players[(self.turn + i) % self.players.len()])
+                    .find(|p| !p.out)
+                    .unwrap()
+                    .name();
+                tr!(format!("Tiếp theo: {next}"), format!("Next: {next}"))
+            }
+            (Command::Act(Action::PayDebt), Phase::Debt(d)) => balance(d.amount),
+            (Command::Act(Action::UseJailCard | Action::Bail), _) => {
+                tr!("Ra tù rồi tung", "Leave jail and roll").into()
+            }
+            (Command::Act(Action::Roll), Phase::Jail) => {
+                tr!("Số đôi để ra tù", "Doubles set you free").into()
+            }
+            (Command::Act(Action::Walk), Phase::Moving { left }) => BOARD
+                [(player.pos + usize::from(*left)) % BOARD_LEN]
+                .name()
+                .into(),
+            (Command::Act(Action::Transfer { redeem }), _) => if *redeem {
+                tr!("Thu tiền thuê trở lại", "Collect rent again")
+            } else {
+                tr!("Không thu tiền thuê", "No rent until redeemed")
+            }
+            .into(),
+            (Command::Assets, _) => tr!("Bán nhà hoặc thế chấp", "Sell or mortgage").into(),
+            _ => String::new(),
         }
     }
 }

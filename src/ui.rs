@@ -389,7 +389,12 @@ fn turn(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             ),
         ]));
     }
-    let mut heading = vec![Span::styled(decision.title, bold(GOLD))];
+    let heading_text = if app.bot_turn() && matches!(game.phase, Phase::Roll) {
+        tr!("Chờ tung", "Waiting for roll")
+    } else {
+        decision.title
+    };
+    let mut heading = vec![Span::styled(heading_text, bold(GOLD))];
     if let Some([a, b]) = game.dice {
         heading.push(Span::styled(format!("  [{a}][{b}]"), bold(MINT)));
     }
@@ -406,8 +411,9 @@ fn turn(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             bold(MINT),
         )]
     } else if app.bot_turn() {
+        let name = player.name();
         vec![Line::styled(
-            tr!(" ◌ Máy đang chơi…", " ◌ Bot is playing…"),
+            tr!(format!(" ◌ Chờ {name}"), format!(" ◌ Waiting for {name}")),
             bold(MINT),
         )]
     } else {
@@ -415,7 +421,7 @@ fn turn(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
             .choices
             .iter()
             .enumerate()
-            .map(|(index, (label, _))| {
+            .map(|(index, (label, command))| {
                 let prefix = if index == app.selected {
                     " ▶ "
                 } else {
@@ -426,7 +432,17 @@ fn turn(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
                 } else {
                     color(TEXT).bg(PANEL)
                 };
-                Line::styled(format!("{prefix}{label} "), style)
+                let hint = game.consequence(command);
+                let full = format!("{prefix}{label} · {hint}");
+                let text = if !hint.is_empty() && full.chars().count() <= inner.width as usize {
+                    full
+                } else {
+                    format!(
+                        "{prefix}{}",
+                        squeeze(label, inner.width.saturating_sub(3) as usize)
+                    )
+                };
+                Line::styled(text, style)
             })
             .collect::<Vec<_>>()
     };
