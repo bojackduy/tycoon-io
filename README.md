@@ -74,14 +74,9 @@ The host's game is the only true state: every window sends its actions and recei
 
 ### Play in the browser
 
-Friends without a terminal can play in the browser, in the same room as everyone else — no install, at <https://bojackduy.github.io/tycoon-io/play.html>. The host runs one extra command next to their game:
+Friends without a terminal can play in the browser, in the same room as everyone else — no install, at <https://bojackduy.github.io/tycoon-io/play.html>. Nothing extra to run: tunnel the room port exactly as step 2 above says, and send browser players the same address. (`tycoon-io --web-bridge --room 127.0.0.1:7878` on port 7879 remains available as a separate bridge process if you ever want the room itself off the tunnel.)
 
-```sh
-tycoon-io --web-bridge --room 127.0.0.1:7878   # add --web-port N if 7879 is busy
-cloudflared tunnel --url http://localhost:7879   # one tunnel for everybody
-```
-
-and sends the tunnel address it prints. Browser players paste it at the play page (with their name); terminal players paste the same address into **Join online game** as usual — the bridge relays them to the room. One tunnel therefore serves both: the bridge forwards terminal players at `/` and gives each browser player its own guest game under a terminal (xterm.js over a PTY), auto-joined to the room and muted. A bridge guest is a full game process on the host's machine, so run the bridge only where you would run the game itself, and share the tunnel address only with your players.
+Browser players paste the address at the play page (with their name); terminal players paste it into **Join online game** as usual. Each browser player gets their own guest game under a terminal (xterm.js over a PTY) that the room spawns and auto-joins, muted. A browser guest is a full game process on the host's machine, so share the tunnel address only with your players. Note the host game must be built from current source: older builds serve only terminal players on that port, and a browser pointed at one sees scrambled text instead of a seat.
 
 ![The online room](assets/terminal-lobby.png)
 ![A guest's window during an online game](assets/terminal-online.png)

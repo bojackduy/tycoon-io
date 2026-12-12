@@ -27,6 +27,11 @@ struct Hub {
     room: Room,
     peers: HashMap<u32, Sender<Vec<u8>>>,
     epoch: Instant,
+    /// The game binary browser guests spawn, and this room's own address
+    /// for them to join. Browser play shares the room port, so the tunnel
+    /// the lobby already tells players to open is the only one needed.
+    guest: std::path::PathBuf,
+    endpoint: crate::net::url::Endpoint,
 }
 
 impl Hub {
@@ -55,29 +60,44 @@ pub struct RoomServer {
     pub port: u16,
     host_key: String,
     stop: Arc<AtomicBool>,
+    // Kept so tests can repoint the guest binary; production sets it at start.
+    #[allow(dead_code)]
+    hub: Arc<Mutex<Hub>>,
 }
 
 impl RoomServer {
-    pub fn start(rules: Rules, port: u16) -> io::Result<Self> {
+    pub fn start(rules: Rules, port: u16, guest: std::path::PathBuf) -> io::Result<Self> {
         let listener =
             TcpListener::bind(("0.0.0.0", port)).or_else(|_| TcpListener::bind(("0.0.0.0", 0)))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
+        let endpoint = crate::net::url::parse_endpoint(&format!("127.0.0.1:{port}"))
+            .expect("a local room address");
         let stop = Arc::new(AtomicBool::new(false));
         let hub = Arc::new(Mutex::new(Hub {
             room: Room::new(rules),
             peers: HashMap::new(),
             epoch: Instant::now(),
+            guest,
+            endpoint,
         }));
         let host_key = format!("{:032x}", rand::random::<u128>());
         let flag = Arc::clone(&stop);
         let key = host_key.clone();
-        thread::spawn(move || accept_loop(&listener, &hub, &flag, &key));
+        let thread_hub = Arc::clone(&hub);
+        thread::spawn(move || accept_loop(&listener, &thread_hub, &flag, &key));
         Ok(Self {
             port,
             host_key,
             stop,
+            hub,
         })
+    }
+
+    /// Points browser guests at another binary (tests, embedded hosts).
+    #[allow(dead_code)]
+    pub fn set_guest(&self, guest: std::path::PathBuf) {
+        lock(&self.hub).guest = guest;
     }
 
     /// The address the host's own window joins with; the key never leaves
@@ -138,7 +158,7 @@ fn wants_websocket(stream: &TcpStream) -> bool {
     }
 }
 
-fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &AtomicBool, key: &str) {
+fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &Arc<AtomicBool>, key: &str) {
     // On macOS/BSD an accepted socket inherits the listener's non-blocking mode.
     if stream.set_nonblocking(false).is_err()
         || stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err()
@@ -149,7 +169,7 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &AtomicBool, key: &str) {
     let _ = stream.set_nodelay(true);
     if !wants_websocket(&stream) {
         // Someone opened the tunnel address in a browser.
-        let body = "tycoon-io online room.\nJoin from the game: Join online game, then paste this address.\n";
+        let body = "tycoon-io online room.\nTerminal players: Join online game in the game, then paste this address.\nBrowser players: open bojackduy.github.io/tycoon-io/play.html and paste this address there.\n";
         let mut stream = stream;
         let _ = stream.read(&mut [0u8; 4096]);
         let _ = write!(
@@ -164,6 +184,7 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &AtomicBool, key: &str) {
         .max_message_size(Some(MAX_FRAME_BYTES))
         .max_frame_size(Some(MAX_FRAME_BYTES));
     let mut host = false;
+    let mut browser: Option<Option<String>> = None;
     // The error type is fixed by tungstenite's handshake callback.
     #[allow(clippy::result_large_err)]
     let read_query = |request: &Request, response: Response| {
@@ -172,12 +193,27 @@ fn serve(stream: TcpStream, hub: &Mutex<Hub>, stop: &AtomicBool, key: &str) {
             .uri()
             .query()
             .is_some_and(|query| query.split('&').any(|pair| pair == wanted));
+        if request.uri().path() == "/pty" {
+            browser = Some(crate::web::query_name(
+                request.uri().path_and_query().map_or("", |pq| pq.as_str()),
+            ));
+        }
         Ok(response)
     };
     let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, read_query, Some(limits)) else {
         return;
     };
     if ws.get_ref().set_read_timeout(Some(POLL)).is_err() {
+        return;
+    }
+    if let Some(name) = browser {
+        // A browser player: spawn a guest game against this very room, so
+        // the one tunnelled room port serves terminal and web players alike.
+        let (guest, endpoint) = {
+            let hub = lock(hub);
+            (hub.guest.clone(), hub.endpoint.clone())
+        };
+        crate::web::serve_pty(&mut ws, name, stop, &endpoint, &guest);
         return;
     }
     let (tx, rx) = mpsc::channel();

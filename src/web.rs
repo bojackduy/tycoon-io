@@ -131,7 +131,9 @@ fn serve(stream: TcpStream, stop: &Arc<AtomicBool>, room: &Endpoint, guest: &Pat
 }
 
 /// One browser player: a guest game under a PTY, joined to the room.
-fn serve_pty(
+/// Shared by the bridge process and by the room server itself, so the
+/// host's usual tunnel (the room port) is the only one ever needed.
+pub(crate) fn serve_pty(
     ws: &mut tungstenite::WebSocket<TcpStream>,
     name: Option<String>,
     stop: &Arc<AtomicBool>,
@@ -305,7 +307,7 @@ fn wants_websocket(head: &str) -> bool {
         .any(|line| line.starts_with("upgrade:") && line.contains("websocket"))
 }
 
-fn query_name(target: &str) -> Option<String> {
+pub(crate) fn query_name(target: &str) -> Option<String> {
     let query = target.split_once('?').map(|(_, query)| query)?;
     for pair in query.split('&') {
         if let Some(value) = pair.strip_prefix("name=") {
@@ -505,6 +507,59 @@ mod tests {
             String::from_utf8_lossy(&seen[seen.len().saturating_sub(2500)..])
         );
 
+        // The room server itself also serves browser guests at /pty, so
+        // the tunnelled room port is the only address anyone needs. In
+        // this test process the guest binary must be pointed at the real
+        // game binary rather than the test harness.
+        host.net
+            .as_ref()
+            .unwrap()
+            .server
+            .as_ref()
+            .unwrap()
+            .set_guest(game_binary());
+        let room_url = format!("ws://127.0.0.1:{room_port}/pty?name=RoomWeb");
+        let (mut room_ws, _) = tungstenite::connect(&room_url).unwrap();
+        match room_ws.get_ref() {
+            MaybeTlsStream::Plain(tcp) => {
+                tcp.set_read_timeout(Some(Duration::from_millis(200)))
+                    .unwrap();
+            }
+            _ => panic!("plain socket expected"),
+        }
+        let mut seen_room = Vec::new();
+        let mut joined_room = false;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < deadline {
+            host.poll_net();
+            joined_room = host
+                .net
+                .as_ref()
+                .unwrap()
+                .seats
+                .iter()
+                .any(|seat| seat.name == "RoomWeb");
+            if joined_room && seen_room.windows(7).any(|w| w == b"RoomWeb") {
+                break;
+            }
+            match room_ws.read() {
+                Ok(Message::Binary(bytes)) => seen_room.extend_from_slice(&bytes),
+                Ok(Message::Text(text)) => seen_room.extend_from_slice(text.as_bytes()),
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(err))
+                    if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                Err(err) => {
+                    seen_room.extend_from_slice(format!("\n<read error: {err}>").as_bytes());
+                    break;
+                }
+            }
+        }
+        assert!(
+            joined_room && seen_room.windows(7).any(|w| w == b"RoomWeb"),
+            "the room's own /pty never seated a browser player; output tail:\n{}",
+            String::from_utf8_lossy(&seen_room[seen_room.len().saturating_sub(2500)..])
+        );
+
         // A terminal guest through the proxy path gets the next seat.
         let proxy_url = format!("ws://127.0.0.1:{}/", bridge.port);
         let (mut proxy, _) = tungstenite::connect(&proxy_url).unwrap();
@@ -539,8 +594,9 @@ mod tests {
                 Err(err) => panic!("proxy read: {err}"),
             }
         }
-        assert_eq!(welcomed, Some(2));
+        assert_eq!(welcomed, Some(3));
         let _ = ws.close(None);
+        let _ = room_ws.close(None);
         let _ = proxy.close(None);
         drop(bridge);
     }

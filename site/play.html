@@ -86,8 +86,8 @@
 <div id="termwrap" aria-label="Game terminal"></div>
 
 <footer>
-  Host: start an online game in tycoon-io, run <code>tycoon-io --web-bridge --room 127.0.0.1:7878</code> next to it,
-  tunnel port 7879 (for example <code>cloudflared tunnel --url http://localhost:7879</code>), and share the address it prints.
+  Host: start an online game in tycoon-io (built from the current source, so the room itself can serve browsers),
+  tunnel its port exactly as the lobby says (<code>cloudflared tunnel --url http://localhost:7878</code>), and share the address it prints.
   Terminal players join that same address with <strong>Join online game</strong>; browser players paste it here.
   Everything runs on the host's machine — this page only carries the terminal.
 </footer>
@@ -191,11 +191,16 @@ function connect() {
     else term.write(String(event.data));
   };
   ws.onerror = () => setStatus("Could not reach that address. Check it with your host, then try again.", "err");
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     if (ws) term.writeln("\r\n[disconnected]");
     ws = null;
     toggleEl.textContent = "Connect";
-    setStatus("Disconnected.", "");
+    setStatus(
+      event.reason
+        ? "Disconnected: " + event.reason
+        : "Disconnected. If the terminal shows scrambled text, the host's game is an older build that cannot serve browsers yet — ask the host to restart it with the latest build.",
+      event.reason ? "err" : "",
+    );
   };
 }
 

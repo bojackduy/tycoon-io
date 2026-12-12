@@ -74,7 +74,9 @@ impl App {
     /// Opens a room on this machine. Players take seats as they join.
     pub fn host_online(&mut self, rules: Rules) {
         let name = self.player_name();
-        match RoomServer::start(rules, DEFAULT_PORT) {
+        let guest =
+            std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("tycoon-io"));
+        match RoomServer::start(rules, DEFAULT_PORT, guest) {
             Ok(server) => {
                 let endpoint = parse_endpoint(&server.host_url()).expect("a local room address");
                 let port = server.port;
