@@ -175,26 +175,60 @@ fn midi(note: i32) -> f32 {
     440.0 * 2f32.powf((note - 69) as f32 / 12.0)
 }
 
-/// A cheerful eighth-note loop (C–Am–F–G twice) under the cues.
+/// A cheerful loop under the cues: four sections over C–Am–F–G (with a
+/// Dm bridge), about a minute at a relaxed tempo so it does not repeat
+/// soon enough to grate.
 fn compose_music() -> Vec<f32> {
     use Wave::*;
-    const STEP: f32 = 0.27;
-    let melody: [i32; 64] = [
-        72, 76, 79, 76, 72, 76, 84, 79, 81, 79, 76, 79, 81, 76, 74, 76, 77, 81, 84, 81, 79, 81, 77,
-        76, 79, 83, 86, 83, 81, 79, 74, 79, 72, 76, 79, 76, 72, 76, 84, 79, 81, 79, 76, 79, 81, 76,
-        74, 76, 77, 81, 84, 81, 76, 79, 77, 74, 79, 83, 79, 74, 76, 74, 72, 0,
+    const STEP: f32 = 0.42;
+    // Each section is four bars of eighth notes; 0 rests.
+    const A: [i32; 32] = [
+        76, 79, 84, 79, 76, 79, 72, 76, //
+        81, 79, 76, 79, 84, 81, 79, 76, //
+        77, 81, 84, 81, 79, 81, 77, 79, //
+        83, 79, 74, 79, 86, 83, 79, 0,
     ];
-    let roots = [48, 45, 53, 55, 48, 45, 53, 55];
-    let mut t = Track::new(STEP * 64.0);
+    const B: [i32; 32] = [
+        84, 79, 76, 79, 81, 84, 88, 84, //
+        81, 84, 88, 81, 79, 76, 79, 81, //
+        84, 81, 77, 81, 84, 86, 84, 81, //
+        79, 83, 86, 83, 79, 74, 79, 83,
+    ];
+    const BRIDGE: [i32; 32] = [
+        76, 79, 84, 79, 76, 79, 72, 76, //
+        81, 79, 76, 79, 81, 84, 81, 79, //
+        74, 77, 81, 77, 74, 77, 81, 84, //
+        86, 83, 79, 83, 74, 79, 83, 86,
+    ];
+    const ENDING: [i32; 32] = [
+        84, 79, 76, 79, 72, 76, 79, 84, //
+        81, 79, 76, 79, 81, 76, 74, 76, //
+        77, 81, 84, 81, 79, 77, 76, 74, //
+        76, 74, 72, 74, 79, 0, 0, 0,
+    ];
+    // C, Am, F, G per section; Dm in the bridge's third bar.
+    let roots = [
+        48, 45, 53, 55, 48, 45, 53, 55, 48, 45, 50, 55, 48, 45, 53, 55,
+    ];
+    let mut melody = Vec::with_capacity(128);
+    for section in [A, B, BRIDGE, ENDING] {
+        melody.extend_from_slice(&section);
+    }
+    let mut t = Track::new(STEP * 128.0);
     for (i, &m) in melody.iter().enumerate() {
         let at = i as f32 * STEP;
         if m > 0 {
             let f = midi(m);
-            t.note(at, STEP * 0.92, f, f, Triangle, 0.10, 7.0);
+            t.note(at, STEP * 0.95, f, f, Triangle, 0.10, 6.0);
         }
-        let bass = roots[i / 8] + if i % 2 == 0 { 0 } else { 7 };
-        let f = midi(bass);
-        t.note(at, STEP * 0.9, f, f, Sine, 0.055, 5.0);
+        let bar = i / 8;
+        let pattern = if bar < 8 {
+            [0, 7, 0, 7, 0, 7, 0, 7]
+        } else {
+            [0, 7, 12, 7, 0, 7, 9, 7]
+        };
+        let f = midi(roots[bar] + pattern[i % 8]);
+        t.note(at, STEP * 0.9, f, f, Sine, 0.05, 4.0);
     }
     t.done()
 }

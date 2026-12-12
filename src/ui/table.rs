@@ -136,8 +136,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App, hits: &mut HitMap) {
     );
 }
 
-/// The middle of the board: deed or portrait, dice tray, journal, turn card.
+/// The middle of the board: focus banner, deed or portrait, dice tray,
+/// journal, turn card.
 struct Middle {
+    banner: Rect,
     left: Rect,
     tray: Rect,
     journal: Rect,
@@ -145,26 +147,28 @@ struct Middle {
 }
 
 fn middle(c: Rect) -> Middle {
+    // The top inset is only 3 rows so the focus banner can live there,
+    // above the deed and tray row; the bottom inset stays 5 so pawns
+    // standing on the bottom row never cover the turn card's footer.
+    // The deed column runs 13 tall beside the card (which starts after
+    // it), and the tray keeps the 12 rows its dice and label need.
     let content = Rect::new(
         c.x + RING_COLS + 1,
-        c.y + RING_ROWS,
+        c.y + 3,
         c.width - 2 * (RING_COLS + 1),
-        c.height - 2 * RING_ROWS,
+        c.height - 3 - RING_ROWS,
     );
+    let row_y = content.y + 3;
     Middle {
-        left: Rect::new(content.x, content.y, 21, 13),
-        tray: Rect::new(content.x + 22, content.y, 31, 13),
-        journal: Rect::new(
-            content.x + 55,
-            content.y,
-            content.width.saturating_sub(55),
-            13,
-        ),
+        banner: Rect::new(content.x, content.y, content.width, 3),
+        left: Rect::new(content.x, row_y, 21, 13),
+        tray: Rect::new(content.x + 22, row_y, 31, 12),
+        journal: Rect::new(content.x + 55, row_y, content.width.saturating_sub(55), 12),
         card: Rect::new(
-            content.x,
-            content.y + 13,
-            content.width,
-            content.height - 13,
+            content.x + 22,
+            row_y + 12,
+            content.width.saturating_sub(22),
+            content.height - 3 - 12,
         ),
     }
 }
@@ -677,13 +681,31 @@ fn walk_overlay(frame: &mut Frame, geo: &Geo, app: &App) {
 fn center_panel(frame: &mut Frame, c: Rect, app: &App, hits: &mut HitMap, hovered: Option<Space>) {
     surface(frame, c, FELT);
     let Middle {
+        banner,
         left,
         tray,
         journal,
         card,
     } = middle(c);
-    match hovered.or(app.pinned.then_some(app.tile)) {
-        Some(id) => deed_card(frame, left, app, id, hits, hovered.is_none()),
+    // The situation first: the banner names the actor, the decision and
+    // the square that matters right now.
+    focus_banner(frame, banner, app);
+    // Hover wins, then the ↑/↓-pinned square, then the square the turn
+    // player has landed on: its deed stays up without hunting by mouse.
+    let landed = match &app.game.phase {
+        Phase::Opening | Phase::Moving { .. } => None,
+        _ => Some(app.game.players[app.game.turn].pos),
+    };
+    let pinned = app.pinned.then_some(app.tile);
+    match hovered.or(pinned).or(landed) {
+        Some(id) => deed_card(
+            frame,
+            left,
+            app,
+            id,
+            hits,
+            hovered.is_none() && pinned == Some(id),
+        ),
         None => board::portrait(frame, left, app),
     }
     board::dice_tray(frame, tray, app, true);
@@ -705,6 +727,93 @@ fn center_panel(frame: &mut Frame, c: Rect, app: &App, hits: &mut HitMap, hovere
             app,
         );
     }
+}
+
+/// The one line that says what is happening now, across the top of the
+/// centre: whose move it is, what is being decided, and the square that
+/// matters (destination while moving, the lot while buying, else the
+/// decision's own detail), with the actor's cash at the right edge.
+fn focus_banner(frame: &mut Frame, area: Rect, app: &App) {
+    let game = &app.game;
+    let decision = app.decision();
+    let actor = game.actor();
+    let mine = !app.bot_turn();
+    let hue = tint(app, actor);
+    let glow = if mine { pulse(app) } else { 0.0 };
+    let bg = mix(FELT, hue, 0.12);
+    let edge = if mine {
+        mix(hue, PAPER, 0.15 + 0.4 * glow)
+    } else {
+        mix(hue, FELT, 0.55)
+    };
+    frame.render_widget(
+        Block::bordered()
+            .border_type(ratatui::widgets::BorderType::Rounded)
+            .border_style(Style::new().fg(edge).bg(bg))
+            .style(Style::new().bg(bg)),
+        area,
+    );
+    let inner = Rect::new(area.x + 1, area.y + 1, area.width - 2, 1);
+    if let Some(message) = app.message.as_deref().or(app.save_error.as_deref()) {
+        put(
+            frame,
+            inner,
+            0,
+            Line::from(Span::styled(format!(" ✕ {message} "), bold(INK).bg(RUBY))),
+        );
+        return;
+    }
+    let heading = if !mine && matches!(game.phase, Phase::Roll) {
+        tr!("Chờ tung", "Waiting for roll")
+    } else {
+        decision.title
+    };
+    let tag = format!(" {} ", heading.to_uppercase());
+    let player = &game.players[actor];
+    let who = format!("{} · {} ", player.name(), money(player.cash));
+    let room =
+        usize::from(inner.width).saturating_sub(tag.chars().count() + who.chars().count() + 2);
+    let detail = if let Phase::Moving { left } = game.phase {
+        let pos = game.players[game.turn].pos;
+        let end = (pos + usize::from(left)) % BOARD_LEN;
+        tr!(
+            format!("kéo quân → {} · còn {left} bước", BOARD[end].name()),
+            format!("drag to → {} · {left} steps left", BOARD[end].name())
+        )
+    } else if let Phase::Purchase(id) = game.phase {
+        let price = money(BOARD[id].price);
+        let name = player.name();
+        let label = format!("{name} · {}", BOARD[id].name());
+        let label = if label.chars().count() + 3 + price.len() <= room {
+            label
+        } else {
+            format!("{} · {}", name, BOARD[id].short())
+        };
+        format!("{label} · {price}")
+    } else {
+        decision.detail.replace('\n', " · ")
+    };
+    let detail_text = format!(" {} ", squeeze(detail.trim(), room));
+    let used = tag.chars().count() + detail_text.chars().count() + who.chars().count();
+    let pad = usize::from(inner.width).saturating_sub(used);
+    put(
+        frame,
+        inner,
+        0,
+        Line::from(vec![
+            Span::styled(
+                tag,
+                bold(INK).bg(if mine {
+                    mix(hue, PAPER, 0.25 * glow)
+                } else {
+                    edge
+                }),
+            ),
+            Span::styled(detail_text, bold(TEXT).bg(bg)),
+            Span::styled(" ".repeat(pad), Style::new().bg(bg)),
+            Span::styled(who, bold(MINT).bg(bg)),
+        ]),
+    );
 }
 
 /// What the player can do now: a framed card in the player's colour with the
@@ -738,46 +847,22 @@ fn turn_card(frame: &mut Frame, card: Rect, app: &App, hits: &mut HitMap) {
     if let Some(message) = app.message.as_deref().or(app.save_error.as_deref()) {
         head.push(Span::styled(format!(" ✕ {message} "), bold(INK).bg(RUBY)));
     } else {
+        // The situation itself lives in the banner on top now; the card
+        // border just names whose choices these are.
         let tag = if mine { " ▶ " } else { " ◌ " };
-        let heading = if !mine && matches!(game.phase, Phase::Roll) {
-            tr!("Chờ tung", "Waiting for roll")
-        } else {
-            decision.title
-        };
-        let tag = format!("{tag}{} ", heading.to_uppercase());
-        let room = usize::from(title.width).saturating_sub(tag.chars().count() + 2);
+        let player = &game.players[actor];
         head.push(Span::styled(
-            tag,
+            format!(
+                "{tag}{} · {} · {} ",
+                player.name(),
+                BOARD[player.pos].short(),
+                money(player.cash)
+            ),
             bold(INK).bg(if mine {
                 mix(hue, PAPER, 0.25 * glow)
             } else {
                 edge
             }),
-        ));
-        let detail = if let Phase::Moving { left } = game.phase {
-            let pos = game.players[game.turn].pos;
-            let end = (pos + usize::from(left)) % BOARD_LEN;
-            tr!(
-                format!(" kéo quân → {} · còn {left} bước ", BOARD[end].name()),
-                format!(" drag to → {} · {left} steps left ", BOARD[end].name())
-            )
-        } else if let Phase::Purchase(id) = game.phase {
-            let price = money(BOARD[id].price);
-            let name = game.players[actor].name();
-            let label = format!("{name} · {}", BOARD[id].name());
-            let fits = label.chars().count() + 3 + price.len() <= room;
-            let label = if fits {
-                label
-            } else {
-                format!("{name} · {}", BOARD[id].short())
-            };
-            format!("{label} · {price}")
-        } else {
-            format!(" {} ", decision.detail.replace('\n', " · "))
-        };
-        head.push(Span::styled(
-            format!(" {} ", squeeze(detail.trim(), room)),
-            bold(TEXT).bg(bg),
         ));
     }
     put(frame, title, 0, Line::from(head));
