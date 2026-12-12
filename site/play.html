@@ -170,6 +170,11 @@
   /* popups over the board centre */
   #popups{position:absolute; inset:0; pointer-events:none; z-index:30; overflow:hidden}
   .popup{position:absolute; left:50%; top:calc(43% + var(--stack,0)*3rem); transform:translate(-50%,-50%); max-width:88%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:auto; cursor:pointer; background:rgba(13,34,36,.94); color:var(--ink); border:2px solid var(--gold); border-radius:999px; padding:.5rem 1rem; font-weight:800; font-size:clamp(.85rem,2.6vw,1.05rem); box-shadow:0 10px 24px rgba(0,0,0,.45); animation:popupRise 2.9s ease forwards; text-align:center}
+  .dice-layer{position:absolute; inset:0; pointer-events:none; z-index:40; overflow:hidden}
+  .throw-die{position:absolute; width:14%; max-width:92px; aspect-ratio:1; opacity:0; background:var(--paper); border-radius:16%; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); padding:6%; box-shadow:inset 0 -4px 0 #cbbd97,0 12px 24px rgba(0,0,0,.45); will-change:transform,left,top}
+  .throw-die i{width:62%; height:62%; margin:auto; border-radius:50%; background:#22332f; visibility:hidden}
+  .throw-die i.on{visibility:visible}
+  .throw-die:nth-child(2){background:#f6d998}
   .popup.gain{border-color:var(--mint); color:#d9ffe2}
   .popup.loss{border-color:var(--coral); color:#ffd9d2; animation-name:popupLoss}
   .popup .spark{position:absolute; left:50%; top:50%; width:7px; height:7px; border-radius:2px; background:var(--spark,var(--gold)); pointer-events:none; animation:sparkBurst .75s ease-out both}
@@ -178,7 +183,7 @@
   @keyframes deedIn{from{opacity:0; transform:translateX(12px)}to{opacity:1; transform:none}}
   @keyframes journalIn{from{opacity:0; transform:translateY(-4px)}to{opacity:1; transform:none}}
   @keyframes minePulse{0%,100%{box-shadow:0 0 0 3px rgba(242,196,119,.16),0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 5px rgba(242,196,119,.38),0 8px 28px rgba(0,0,0,.4)}}
-  @keyframes diceThrow{0%{transform:rotate(-16deg) translateY(3px) scale(.94)}35%{transform:rotate(13deg) translateY(-11px) scale(1.05)}60%{transform:rotate(-7deg) translateY(0) scale(1)}80%{transform:rotate(9deg) translateY(-5px)}100%{transform:rotate(-5deg) translateY(1px)}}
+  @keyframes diceThrow{0%{transform:rotate(-22deg) translateY(4px) scale(.92)}35%{transform:rotate(18deg) translateY(-17px) scale(1.08)}60%{transform:rotate(-10deg) translateY(0) scale(1)}80%{transform:rotate(12deg) translateY(-9px)}100%{transform:rotate(-6deg) translateY(1px)}}
   @keyframes diceSettle{0%{transform:rotate(14deg) translateY(-9px) scale(1.22)}55%{transform:rotate(-5deg) translateY(1px) scale(.96)}100%{transform:rotate(0) translateY(0) scale(1)}}
   @keyframes pawnHop{0%{transform:translateY(0) scale(1)}45%{transform:translateY(-42%) scale(1.07)}100%{transform:translateY(0) scale(1)}}
   @keyframes popupRise{0%{opacity:0; transform:translate(-50%,-20%) scale(.7)}12%{opacity:1; transform:translate(-50%,-75%) scale(1.07)}20%{transform:translate(-50%,-90%) scale(1)}78%{opacity:1}100%{opacity:0; transform:translate(-50%,-215%) scale(.97)}}
@@ -286,6 +291,7 @@
           <div class="board" id="board" role="group" aria-label="Board"></div>
           <div class="pawns" id="pawns"></div>
           <div id="popups" aria-hidden="true"></div>
+          <div class="dice-layer" id="diceLayer" aria-hidden="true"></div>
         </div>
         <div class="row" style="margin-top:.7rem">
           <button id="newGameBtn" class="mini" type="button" data-i="newGame">New game</button>
@@ -701,16 +707,26 @@ function renderDeed() {
 
 /* ---------- decision card ---------- */
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-function dieHtml(face, rollingCls) {
+function dieCells(face) {
   let cells = "";
   for (let k = 0; k < 9; k++) cells += `<i class="${PIPS[face].includes(k) ? "on" : ""}"></i>`;
-  return `<div class="die ${rollingCls || ""}">${cells}</div>`;
+  return cells;
+}
+function dieHtml(face, rollingCls) {
+  return `<div class="die ${rollingCls || ""}">${dieCells(face)}</div>`;
 }
 function renderDice() {
   const row = $("diceRow");
   if (rolling) {
     lastDiceKey = "";
-    row.innerHTML = dieHtml(1 + Math.floor(Math.random() * 6), "rolling") + dieHtml(1 + Math.floor(Math.random() * 6), "rolling");
+    // Shuffle the faces in place: recreating the elements every tick
+    // would restart the throw animation each time.
+    if (row.children.length === 2 && row.children[0].classList.contains("rolling")) {
+      row.children[0].innerHTML = dieCells(1 + Math.floor(Math.random() * 6));
+      row.children[1].innerHTML = dieCells(1 + Math.floor(Math.random() * 6));
+    } else {
+      row.innerHTML = dieHtml(1 + Math.floor(Math.random() * 6), "rolling") + dieHtml(1 + Math.floor(Math.random() * 6), "rolling");
+    }
   } else if (view.game.dice) {
     const key = view.game.dice.join(",");
     const cls = key !== lastDiceKey ? "settle" : "";
@@ -724,6 +740,70 @@ function startDiceShuffle() {
   diceTimer = setInterval(() => { if (rolling && view) renderDice(); }, 95);
 }
 function stopDiceShuffle() { if (diceTimer) { clearInterval(diceTimer); diceTimer = null; } }
+/* Dice thrown across the board, like the terminal: they arc from the
+   roller's pawn to the centre, tumbling, then bounce and settle on the
+   real faces before fading into the resting dice in the turn card. */
+let diceThrowAnim = null;
+function cancelDiceThrow() {
+  if (!diceThrowAnim) return;
+  cancelAnimationFrame(diceThrowAnim.raf);
+  diceThrowAnim.els.forEach((el) => el.remove());
+  diceThrowAnim = null;
+}
+function landDiceThrow(faces) {
+  if (diceThrowAnim && faces && faces.length === 2) diceThrowAnim.finalFaces = [faces[0], faces[1]];
+}
+function beginDiceThrow(finalFaces) {
+  cancelDiceThrow();
+  if (reducedMotion() || !view) return;
+  const layer = $("diceLayer");
+  if (!layer || !layer.offsetParent) return;
+  const [sc, sr] = tilePos(view.game.players[view.actor].pos);
+  const start = [(sc + 0.5) / 11 * 100, (sr + 0.5) / 11 * 100];
+  const ends = [[42.5, 50], [57.5, 50]];
+  const els = ends.map(() => {
+    const el = document.createElement("div");
+    el.className = "throw-die";
+    el.innerHTML = dieCells(1 + Math.floor(Math.random() * 6));
+    layer.appendChild(el);
+    return el;
+  });
+  const anim = { els, finalFaces: finalFaces || null, raf: 0, lastFace: 0, landed: false };
+  diceThrowAnim = anim;
+  const t0 = performance.now(), DUR = 980;
+  const step = (now) => {
+    if (diceThrowAnim !== anim) return;
+    const t = Math.min(1, (now - t0) / DUR);
+    const fly = Math.min(1, t / 0.62);
+    const ease = 1 - Math.pow(1 - fly, 3);
+    const bt = t > 0.62 ? (t - 0.62) / 0.38 : 0;
+    els.forEach((el, k) => {
+      const dir = k === 0 ? -1 : 1;
+      const x = start[0] + (ends[k][0] - start[0]) * ease;
+      let y = start[1] + (ends[k][1] - start[1]) * ease;
+      y -= Math.sin(fly * Math.PI) * 12;
+      if (bt > 0) y -= Math.sin(bt * Math.PI * 2) * (1 - bt) * 3;
+      const rot = dir * -520 * (1 - ease) + (bt > 0 ? Math.sin(bt * Math.PI * 3) * (1 - bt) * 9 * dir : 0);
+      const scale = t < 0.62 ? 0.55 + 0.6 * ease : 1.15 - 0.15 * bt;
+      el.style.left = x + "%";
+      el.style.top = y + "%";
+      el.style.opacity = "1";
+      el.style.transform = `translate(-50%,-50%) rotate(${rot}deg) scale(${scale})`;
+    });
+    if (t < 0.8 && now - anim.lastFace > 65) {
+      anim.lastFace = now;
+      els.forEach((el) => { el.innerHTML = dieCells(1 + Math.floor(Math.random() * 6)); });
+    } else if (t >= 0.8 && anim.finalFaces && !anim.landed) {
+      anim.landed = true;
+      els.forEach((el, k) => { el.innerHTML = dieCells(anim.finalFaces[k]); });
+    }
+    if (t < 1) { anim.raf = requestAnimationFrame(step); return; }
+    diceThrowAnim = null;
+    els.forEach((el) => { el.style.transition = "opacity .28s ease"; el.style.opacity = "0"; });
+    setTimeout(() => els.forEach((el) => el.remove()), 300);
+  };
+  anim.raf = requestAnimationFrame(step);
+}
 let confirmAction = null;
 function renderDecision() {
   const g = view.game, actor = actorPlayer(), mine = myTurn(), pn = phaseName();
@@ -1023,6 +1103,7 @@ async function doLocalAct(action) {
   const pn = phaseName();
   if (["Opening", "Roll", "Jail", "Utility"].includes(pn)) {
     rolling = true; renderDice(); startDiceShuffle();
+    beginDiceThrow(null);
     await sleep(reducedMotion() ? 180 : action === "bot" ? 700 : 850);
     stopDiceShuffle(); rolling = false;
   }
@@ -1031,6 +1112,7 @@ async function doLocalAct(action) {
     executed = JSON.parse(table.act(action === "bot" ? "bot" : JSON.stringify(action)));
   } catch (e) {
     notice(String(e && e.message ? e.message : e));
+    cancelDiceThrow();
     renderDecision();
     return;
   }
@@ -1041,6 +1123,7 @@ async function doLocalAct(action) {
   const moved = view.game.players[turnSeat];
   if (moved && moved.pos !== fromPos) pawnOverride[turnSeat] = fromPos;
   renderGame();
+  landDiceThrow(view.game.dice);
   if (moved && moved.pos !== fromPos) {
     await animatePawn(turnSeat, fromPos, moved.pos);
   }
@@ -1172,6 +1255,7 @@ function connectOnline() {
       });
       if (val.roll) {
         rolling = true; lastDiceKey = ""; startDiceShuffle(); renderGame(); enterGame();
+        beginDiceThrow(val.game && val.game.dice);
         setTimeout(() => { rolling = false; stopDiceShuffle(); renderGame(); }, reducedMotion() ? 180 : 800);
       } else { renderGame(); enterGame(); }
       if (movers.length) (async () => { for (const [s, f, tp] of movers) await animatePawn(s, f, tp); applyPendingDeed(); })();
