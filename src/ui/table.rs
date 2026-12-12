@@ -147,28 +147,28 @@ struct Middle {
 }
 
 fn middle(c: Rect) -> Middle {
-    // The top inset is only 3 rows so the focus banner can live there,
-    // above the deed and tray row; the bottom inset stays 5 so pawns
-    // standing on the bottom row never cover the turn card's footer.
-    // The deed column runs 13 tall beside the card (which starts after
-    // it), and the tray keeps the 12 rows its dice and label need.
+    // Pawns stand in the ring outside this content, so the insets stay
+    // full height and no panel sits in their rows. The banner comes
+    // first inside the content; the deed column runs 13 tall beside
+    // the card, and the tray/journal row is a compact 10 (the tray's
+    // label lives on its top row).
     let content = Rect::new(
         c.x + RING_COLS + 1,
-        c.y + 3,
+        c.y + RING_ROWS,
         c.width - 2 * (RING_COLS + 1),
-        c.height - 3 - RING_ROWS,
+        c.height - 2 * RING_ROWS,
     );
     let row_y = content.y + 3;
     Middle {
         banner: Rect::new(content.x, content.y, content.width, 3),
         left: Rect::new(content.x, row_y, 21, 13),
-        tray: Rect::new(content.x + 22, row_y, 31, 12),
-        journal: Rect::new(content.x + 55, row_y, content.width.saturating_sub(55), 12),
+        tray: Rect::new(content.x + 22, row_y, 31, 10),
+        journal: Rect::new(content.x + 55, row_y, content.width.saturating_sub(55), 10),
         card: Rect::new(
             content.x + 22,
-            row_y + 12,
+            row_y + 10,
             content.width.saturating_sub(22),
-            content.height - 3 - 12,
+            content.height - 3 - 10,
         ),
     }
 }

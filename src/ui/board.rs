@@ -600,7 +600,7 @@ pub(super) fn dice_tray(frame: &mut Frame, area: Rect, app: &App, thrown: bool) 
         [5, 6],
         [1, 2],
     ];
-    if area.height < 12 || area.width < 31 {
+    if area.height < 10 || area.width < 31 {
         return;
     }
     let rolling = app.rolling.as_ref().map(|roll| {
@@ -664,7 +664,7 @@ pub(super) fn dice_tray(frame: &mut Frame, area: Rect, app: &App, thrown: bool) 
     };
     frame.render_widget(
         Paragraph::new(line).centered(),
-        Rect::new(area.x, area.y + 11, area.width, 1),
+        Rect::new(area.x, area.y, area.width, 1),
     );
 }
 
@@ -672,7 +672,7 @@ pub(super) fn dice_tray(frame: &mut Frame, area: Rect, app: &App, thrown: bool) 
 pub(super) fn tray_spot(area: Rect) -> (i32, i32) {
     (
         i32::from(area.x + area.width.saturating_sub(31) / 2),
-        i32::from(area.y) * 2 + 6,
+        i32::from(area.y) * 2 + 4,
     )
 }
 
