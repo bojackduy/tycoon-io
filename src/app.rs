@@ -1073,6 +1073,7 @@ impl App {
 
     /// Steps one preference in the settings dialog; `delta` is ±1.
     pub fn adjust_setting(&mut self, row: usize, delta: isize) {
+        let was_sound = self.prefs.sound;
         match row {
             0 => crate::lang::set_en(!crate::lang::en()),
             1 => self.prefs.sound = !self.prefs.sound,
@@ -1089,6 +1090,11 @@ impl App {
                 self.modals.pop();
                 return;
             }
+        }
+        if self.prefs.sound != was_sound {
+            // Rebuilding the audio is the only way to start/stop the
+            // music loop mixed into the device.
+            self.audio = Audio::new(!self.prefs.sound);
         }
         self.sound(Cue::Click);
         self.save();

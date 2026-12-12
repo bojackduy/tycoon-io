@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 use std::num::{NonZeroU16, NonZeroU32};
 
 use rodio::buffer::SamplesBuffer;
-use rodio::{DeviceSinkBuilder, MixerDeviceSink};
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, Source};
 
 const RATE: u32 = 44_100;
 
@@ -72,6 +72,18 @@ impl Audio {
         } else {
             vec![]
         };
+        if let Some(output) = &output {
+            // Cheerful loop under the cues. A mixer source cannot be
+            // removed, so the settings toggle rebuilds Audio instead.
+            output.mixer().add(
+                SamplesBuffer::new(
+                    NonZeroU16::MIN,
+                    NonZeroU32::new(RATE).unwrap(),
+                    compose_music(),
+                )
+                .repeat_infinite(),
+            );
+        }
         Self { output, bank }
     }
 
@@ -161,6 +173,30 @@ impl Track {
 /// Note frequency from a MIDI number (69 = A4).
 fn midi(note: i32) -> f32 {
     440.0 * 2f32.powf((note - 69) as f32 / 12.0)
+}
+
+/// A cheerful eighth-note loop (C–Am–F–G twice) under the cues.
+fn compose_music() -> Vec<f32> {
+    use Wave::*;
+    const STEP: f32 = 0.27;
+    let melody: [i32; 64] = [
+        72, 76, 79, 76, 72, 76, 84, 79, 81, 79, 76, 79, 81, 76, 74, 76, 77, 81, 84, 81, 79, 81, 77,
+        76, 79, 83, 86, 83, 81, 79, 74, 79, 72, 76, 79, 76, 72, 76, 84, 79, 81, 79, 76, 79, 81, 76,
+        74, 76, 77, 81, 84, 81, 76, 79, 77, 74, 79, 83, 79, 74, 76, 74, 72, 0,
+    ];
+    let roots = [48, 45, 53, 55, 48, 45, 53, 55];
+    let mut t = Track::new(STEP * 64.0);
+    for (i, &m) in melody.iter().enumerate() {
+        let at = i as f32 * STEP;
+        if m > 0 {
+            let f = midi(m);
+            t.note(at, STEP * 0.92, f, f, Triangle, 0.10, 7.0);
+        }
+        let bass = roots[i / 8] + if i % 2 == 0 { 0 } else { 7 };
+        let f = midi(bass);
+        t.note(at, STEP * 0.9, f, f, Sine, 0.055, 5.0);
+    }
+    t.done()
 }
 
 fn compose(cue: Cue) -> Vec<f32> {

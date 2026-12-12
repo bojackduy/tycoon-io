@@ -232,7 +232,12 @@ fn main() -> io::Result<()> {
     if outdated {
         save::update_rules(&mut game);
     }
-    let mut app = App::with_audio(game, save_path, audio::Audio::new(mute), prefs);
+    let mut app = App::with_audio(
+        game,
+        save_path,
+        audio::Audio::new(mute || !prefs.sound),
+        prefs,
+    );
     if outdated {
         // Write the updated rules at once, not only after the next move.
         app.save();
