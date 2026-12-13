@@ -590,16 +590,6 @@ pub fn money_chip(amount: i64, age: f32) -> Span<'static> {
 /// The dice at rest. With `thrown`, a roll in progress is drawn elsewhere
 /// (flying across the table) and the tray stays empty until they land.
 pub(super) fn dice_tray(frame: &mut Frame, area: Rect, app: &App, thrown: bool) {
-    const TUMBLE: [[u8; 2]; 8] = [
-        [2, 6],
-        [5, 1],
-        [4, 2],
-        [1, 5],
-        [6, 3],
-        [3, 4],
-        [5, 6],
-        [1, 2],
-    ];
     if area.height < 10 || area.width < 31 {
         return;
     }
@@ -611,7 +601,8 @@ pub(super) fn dice_tray(frame: &mut Frame, area: Rect, app: &App, thrown: bool) 
         )
     });
     let faces = match rolling {
-        Some((phase, _)) => TUMBLE[((phase.min(1.0).sqrt() * 16.0) as usize) % TUMBLE.len()],
+        // Tumbling faces are drawn fresh each frame, like the result.
+        Some(_) => std::array::from_fn(|_| rand::random_range(1..=6)),
         None => app.game.dice.unwrap_or([0, 0]),
     };
     let (x0, base) = tray_spot(area);

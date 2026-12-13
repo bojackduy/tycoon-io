@@ -679,7 +679,10 @@ function renderDeed() {
       const o = view.game.players[title.owner];
       h += `<div>${t("ownedBy")}: <span class="tag" style="background:${CAT.tokens[o.settings.token].color};color:#101d1e;border-radius:999px;padding:.05rem .5rem;font-weight:800">${esc(o.settings.name)}</span>${title.mortgaged ? " · " + esc(t("mortgaged")) : ""} · ${t("buildings")}: ${levelName(title.costs.length)}</div>`;
     } else h += `<div style="color:var(--dim)">${t("unownedBy")}</div>`;
-  } else h += `<div style="color:var(--dim)">${esc(tl.label)}</div>`;
+  } else {
+    h += `<div style="color:var(--dim)">${esc(tl.label)}</div>`;
+    if (i === 20 && view.game.rules.jackpot) h += `<div>${esc(t("pot"))}: <b style="color:var(--gold)">${money(view.game.pot)}</b></div>`;
+  }
   if (tl.kind === "street") {
     const owner = title.owner, dbl = owner != null && !title.mortgaged && view.game.titles.some((tt, j) => CAT.tiles[j].color === tl.color && tt.owner === owner) &&
       CAT.tiles.filter((x) => x.color === tl.color).every((x, k, arr) => view.game.titles[CAT.tiles.indexOf(x)].owner === owner);

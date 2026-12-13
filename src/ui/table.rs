@@ -176,16 +176,6 @@ fn middle(c: Rect) -> Middle {
 /// While the dice roll they are thrown from the roller's card, spin through
 /// the air, bounce three times on the table and slide into the tray.
 fn dice_throw(frame: &mut Frame, geo: &Geo, area: Rect, app: &App) {
-    const FACES: [[u8; 2]; 8] = [
-        [2, 6],
-        [5, 1],
-        [4, 2],
-        [1, 5],
-        [6, 3],
-        [3, 4],
-        [5, 6],
-        [1, 2],
-    ];
     let Some(roll) = app.rolling.as_ref().filter(|_| app.motion) else {
         return;
     };
@@ -240,8 +230,8 @@ fn dice_throw(frame: &mut Frame, geo: &Geo, area: Rect, app: &App) {
         if height > 2.0 {
             art::spinning_die(buf, clip, x, py, spin as u8, tint);
         } else {
-            // Touching down, it shows a face; faces slow down as it settles.
-            let face = FACES[((t.sqrt() * 18.0) as usize + index) % FACES.len()][index];
+            // Touching down, it shows a face drawn fresh each frame.
+            let face = rand::random_range(1..=6);
             art::die(buf, clip, x, py, face, tint);
         }
     }
@@ -499,7 +489,12 @@ fn tile(frame: &mut Frame, r: Rect, app: &App, id: Space, hovered: bool) {
 
     let body = Rect::new(r.x, r.y + 1, r.width, r.height - 1);
     let chip = owner_chip(app, id);
-    let price = board::price_label(app, id, 5);
+    // Free Parking shows the jackpot pot instead of a price.
+    let price = if deed.kind == Kind::Parking && game.rules.jackpot {
+        money(game.pot)
+    } else {
+        board::price_label(app, id, 5)
+    };
     let buf = frame.buffer_mut();
     if body.height >= 5 {
         let x = i32::from(r.x + (r.width - 8) / 2);
@@ -1182,6 +1177,10 @@ fn deed_card(frame: &mut Frame, area: Rect, app: &App, id: Space, hits: &mut Hit
             ),
             Kind::Jail => tr!("Ghé thăm / ngồi tù", "Visiting / in jail").to_owned(),
             Kind::GoToJail => tr!("Đi thẳng vào tù", "Go straight to jail").to_owned(),
+            Kind::Parking if game.rules.jackpot => tr!(
+                format!("Hũ đang có {}", money(game.pot)),
+                format!("Pot holds {}", money(game.pot))
+            ),
             _ => tr!("Nghỉ chân", "Free rest").to_owned(),
         };
         lines.push(Line::styled(note, bold(TEXT)));
