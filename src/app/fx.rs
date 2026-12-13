@@ -24,14 +24,51 @@ pub struct Walk {
     pub path: Vec<Space>,
     pub jump: bool,
     started: Instant,
-    duration: Duration,
+    hop_dur: Duration,
+    /// Hop index of GO when the path crosses it mid-move: the pawn
+    /// stops there while the salary is announced, then moves on.
+    pause_at: Option<usize>,
+    pause_dur: Duration,
 }
 
+const GO_PAUSE: Duration = Duration::from_millis(1100);
+
 impl Walk {
-    /// 0 when the pawn leaves, 1 when it lands.
+    /// 0 when the pawn leaves, 1 when it lands. Passing GO mid-move
+    /// holds the progress at GO for the pause, then resumes.
     pub fn progress(&self, now: Instant) -> f32 {
-        (now.saturating_duration_since(self.started).as_secs_f32() / self.duration.as_secs_f32())
-            .min(1.0)
+        let hops = (self.path.len() - 1) as f32;
+        if hops <= 0.0 {
+            return 1.0;
+        }
+        let e = now.saturating_duration_since(self.started);
+        let effective = match self.pause_at {
+            Some(k) => {
+                let begin = self.hop_dur * k as u32;
+                if e < begin {
+                    e.as_secs_f32() / self.hop_dur.as_secs_f32()
+                } else if e < begin + self.pause_dur {
+                    k as f32
+                } else {
+                    k as f32
+                        + (e - begin - self.pause_dur).as_secs_f32() / self.hop_dur.as_secs_f32()
+                }
+            }
+            None => e.as_secs_f32() / self.hop_dur.as_secs_f32(),
+        };
+        (effective / hops).min(1.0)
+    }
+
+    /// True while the pawn is standing on GO mid-move, salary being shown.
+    pub fn at_go_pause(&self, now: Instant) -> bool {
+        match self.pause_at {
+            Some(k) => {
+                let e = now.saturating_duration_since(self.started);
+                let begin = self.hop_dur * k as u32;
+                e >= begin && e < begin + self.pause_dur
+            }
+            None => false,
+        }
     }
 }
 
@@ -245,9 +282,21 @@ impl Fx {
         self.floats
             .retain(|float| now.saturating_duration_since(float.at).as_secs_f32() < FLOAT_LIFE);
         let held = self.held(game);
-        if let Some(front) = self.popups.front_mut() {
+        // While the pawn pauses on GO mid-move, the salary pop-up shows
+        // right there; once the pawn moves on, its moment is over.
+        let at_go = self.walk.as_ref().is_some_and(|walk| walk.at_go_pause(now));
+        let front_is_salary = matches!(self.popups.front(), Some(p) if p.kind == PopKind::Salary);
+        let salary_done = front_is_salary
+            && matches!(self.popups.front(), Some(p) if p.shown.is_some())
+            && self
+                .walk
+                .as_ref()
+                .is_some_and(|walk| !walk.at_go_pause(now) && walk.progress(now) < 1.0);
+        if salary_done {
+            self.popups.pop_front();
+        } else if let Some(front) = self.popups.front_mut() {
             match front.shown {
-                None if !walking && self.walk.is_none() => {
+                None if (!walking && self.walk.is_none()) || (at_go && front_is_salary) => {
                     front.shown = Some(now);
                     self.sounds.push(front.kind.cue());
                 }
@@ -295,6 +344,7 @@ impl Fx {
         }
         let forward = (to + BOARD_LEN - from) % BOARD_LEN;
         let back = (from + BOARD_LEN - to) % BOARD_LEN;
+        let forward_move = !jailed && !(back <= 3 && back < forward);
         let (path, jump) = if jailed {
             (vec![from, to], true)
         } else if back <= 3 && back < forward {
@@ -313,12 +363,27 @@ impl Fx {
         let hops = (path.len() - 1) as u64;
         // Slow enough to follow with the eye; long trips speed up a little.
         let per_hop = if jump { 900 } else { (3000 / hops).min(260) };
+        // Crossing GO on the way somewhere: stop there for the salary
+        // announcement instead of sweeping straight through to the bill.
+        let pause_at = if jump || !forward_move {
+            None
+        } else {
+            path.iter()
+                .position(|&s| s == 0)
+                .filter(|&k| k > 0 && k + 1 < path.len())
+        };
         self.walk = Some(Walk {
             seat,
             path,
             jump,
             started: Instant::now(),
-            duration: Duration::from_millis(per_hop * hops),
+            hop_dur: Duration::from_millis(per_hop),
+            pause_at,
+            pause_dur: if pause_at.is_some() {
+                GO_PAUSE
+            } else {
+                Duration::ZERO
+            },
         });
     }
 }
@@ -517,6 +582,32 @@ mod tests {
         fx.walk(0, 30, 10, true);
         let walk = fx.walk.as_ref().unwrap();
         assert!(walk.jump && walk.path == [30, 10]);
+    }
+
+    #[test]
+    fn passing_go_pauses_to_announce_the_salary() {
+        let game = Game::new(default_settings().into_iter().take(2).collect());
+        let mut fx = Fx::new(&game);
+        fx.walk(0, 38, 2, false);
+        let walk = fx.walk.as_ref().unwrap();
+        let go = walk.pause_at.expect("pauses at GO");
+        assert_eq!(walk.path[go], 0);
+        let begin = walk.started + walk.hop_dur * go as u32;
+        let during = begin + Duration::from_millis(10);
+        assert!(walk.at_go_pause(during));
+        let held = go as f32 / (walk.path.len() - 1) as f32;
+        assert!((walk.progress(during) - held).abs() < 0.001, "stands on GO");
+        let after = begin + walk.pause_dur + walk.hop_dur;
+        assert!(!walk.at_go_pause(after));
+        assert!(walk.progress(after) > held, "moves on after the pause");
+        // Starting on GO, landing exactly on it, or walking backwards
+        // over it never pauses (no salary is crossing there).
+        fx.walk(0, 0, 3, false);
+        assert!(fx.walk.as_ref().unwrap().pause_at.is_none());
+        fx.walk(0, 38, 0, false);
+        assert!(fx.walk.as_ref().unwrap().pause_at.is_none());
+        fx.walk(0, 2, 39, false);
+        assert!(fx.walk.as_ref().unwrap().pause_at.is_none());
     }
 
     #[test]

@@ -179,8 +179,16 @@ impl Game {
                 } else if g.asset_ids(g.actor()).count() > 1 {
                     choices.push((
                         tr!(
-                            format!("Thế chấp để có {}", money(cost - player.cash)),
-                            format!("Mortgage to raise {}", money(cost - player.cash))
+                            format!(
+                                "Thế chấp để có {} · cần {}",
+                                money(cost - player.cash),
+                                money(cost)
+                            ),
+                            format!(
+                                "Mortgage to raise {} · needs {}",
+                                money(cost - player.cash),
+                                money(cost)
+                            )
                         ),
                         Command::Assets,
                     ));
@@ -191,24 +199,55 @@ impl Game {
                     crate::data::Kind::Street(_, rents) => rents[level.min(5)],
                     _ => 0,
                 };
+                let funds = if player.cash >= cost {
+                    tr!(
+                        format!(
+                            "Cần {} để nâng cấp · xây xong còn {}",
+                            money(cost),
+                            money(player.cash - cost)
+                        ),
+                        format!(
+                            "Needs {} to upgrade · {} left after building",
+                            money(cost),
+                            money(player.cash - cost)
+                        )
+                    )
+                } else {
+                    tr!(
+                        format!(
+                            "Cần {} để nâng cấp · bạn có {} · thiếu {}",
+                            money(cost),
+                            money(player.cash),
+                            money(cost - player.cash)
+                        ),
+                        format!(
+                            "Needs {} to upgrade · you have {} · short {}",
+                            money(cost),
+                            money(player.cash),
+                            money(cost - player.cash)
+                        )
+                    )
+                };
                 (
                     tr!("Nâng cấp đất của bạn", "Upgrade your property"),
                     tr!(
                         format!(
-                            "{} · {} → {}\nTiền thuê {} → {}",
+                            "{} · {} → {}\nTiền thuê {} → {}\n{}",
                             land.name(),
                             next(level),
                             next(level + 1),
                             money(rent(level)),
-                            money(rent(level + 1))
+                            money(rent(level + 1)),
+                            funds
                         ),
                         format!(
-                            "{} · {} → {}\nRent {} → {}",
+                            "{} · {} → {}\nRent {} → {}\n{}",
                             land.name(),
                             next(level),
                             next(level + 1),
                             money(rent(level)),
-                            money(rent(level + 1))
+                            money(rent(level + 1)),
+                            funds
                         )
                     ),
                     choices,
@@ -414,6 +453,25 @@ impl Game {
                 tr!("Không thu tiền thuê", "No rent until redeemed")
             }
             .into(),
+            (Command::Assets, Phase::Upgrade(id)) => {
+                let cost = BOARD[*id].group().map_or(0, |g| g.cost());
+                if player.cash >= cost {
+                    balance(cost)
+                } else {
+                    tr!(
+                        format!(
+                            "Cần {} để nâng cấp · thiếu {}",
+                            money(cost),
+                            money(cost - player.cash)
+                        ),
+                        format!(
+                            "Needs {} to upgrade · short {}",
+                            money(cost),
+                            money(cost - player.cash)
+                        )
+                    )
+                }
+            }
             (Command::Assets, _) => tr!("Bán nhà hoặc thế chấp", "Sell or mortgage").into(),
             _ => String::new(),
         }
