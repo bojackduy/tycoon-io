@@ -284,6 +284,23 @@ fn even_building_mortgages_and_hotel_inventory() {
 }
 
 #[test]
+fn selling_a_whole_improved_property_returns_bare_land_to_the_bank() {
+    let mut game = fresh(3);
+    own(&mut game, 0, [1, 3]);
+    assert_eq!(game.assets(1, 0).sell_outright, None);
+    manage(&mut game, 0, 1, AssetAction::Build);
+    // Mortgage value $30 plus half the $50 house.
+    assert_eq!(game.assets(1, 0).sell_outright, Some(55));
+    let cash = game.players[0].cash;
+    manage(&mut game, 0, 1, AssetAction::SellOutright);
+    assert_eq!(game.players[0].cash, cash + 55);
+    let title = &game.titles[1];
+    assert!(title.owner.is_none() && !title.mortgaged && title.level() == 0);
+    assert_eq!(game.inventory(), (32, 12), "buildings come back");
+    assert!(game.is_valid(), "the bare land can be bought again");
+}
+
+#[test]
 fn the_last_house_is_auctioned_and_the_original_decision_restored() {
     let mut game = fresh(3);
     own(&mut game, 0, Group::Brown.spaces());

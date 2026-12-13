@@ -1224,6 +1224,31 @@ pub fn deed_actions(app: &App, tile: Space) -> Vec<Choice> {
             },
         ));
     }
+    if let Some(amount) = assets.sell_outright {
+        choices.push((
+            tr!(
+                format!("Bán cả căn · +{}", money(amount)),
+                format!("Sell whole property · +{}", money(amount))
+            ),
+            Command::Confirm {
+                action: manage(AssetAction::SellOutright),
+                question: tr!(
+                    format!(
+                        "Bán cả {} (đất và {} công trình) cho ngân hàng để nhận {}?\nĐất trống quay về ngân hàng để người khác mua lại. Bán lẻ từng nhà cộng thế chấp cũng được ngần ấy.",
+                        land.name(),
+                        game.titles[tile].level(),
+                        money(amount)
+                    ),
+                    format!(
+                        "Sell {} with its {} buildings to the bank for {}?\nThe bare land goes back for the next buyer. Selling piece by piece reaches the same total.",
+                        land.name(),
+                        game.titles[tile].level(),
+                        money(amount)
+                    )
+                ),
+            },
+        ));
+    }
     if let Some(amount) = assets.mortgage {
         choices.push((
             tr!(format!("Thế chấp · +{}", money(amount)), format!("Mortgage · +{}", money(amount))),

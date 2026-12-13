@@ -145,6 +145,7 @@ pub struct Assets {
     pub build: Option<Building>,
     pub sell: Option<Money>,
     pub clear: Option<Money>,
+    pub sell_outright: Option<Money>,
     pub mortgage: Option<Money>,
     pub redeem: Option<Money>,
 }
@@ -382,6 +383,9 @@ pub enum AssetAction {
     Clear,
     Mortgage,
     Redeem,
+    /// Sell the land and its buildings to the bank in one go; the bare
+    /// land returns to the bank for the next buyer.
+    SellOutright,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -698,6 +702,10 @@ impl Game {
         let mut assets = Assets {
             mortgage: (!title.mortgaged && !locked && title.level() == 0)
                 .then_some(tile.mortgage()),
+            // The whole parcel at its liquidation appraisal: mortgage
+            // value plus what the buildings fetch sold one by one.
+            sell_outright: (title.level() > 0 && !locked)
+                .then_some(tile.mortgage() + title.proceeds()),
             redeem: (!in_debt
                 && settle_phase
                 && !locked
@@ -1761,6 +1769,21 @@ impl Game {
                     }
                 }
                 self.build(player, id, BOARD[id].group().unwrap().cost());
+            }
+            AssetAction::SellOutright => {
+                let amount = allowed.sell_outright.ok_or(unavailable)?;
+                let name = BOARD[id].name();
+                self.titles[id] = Title::default();
+                self.transaction(
+                    None,
+                    Some(player),
+                    amount,
+                    bi!(tr!(
+                        format!("Bán cả căn · {name}"),
+                        format!("Whole property sold · {name}")
+                    )),
+                    Cash::Bank,
+                );
             }
             AssetAction::Sell => {
                 let amount = allowed.sell.ok_or(unavailable)?;

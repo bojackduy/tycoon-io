@@ -658,6 +658,7 @@ function assetButtons(i, actions) {
   if (actions.build) out.push(`<button class="mini good" data-manage="${i}|Build">${lang === "en" ? "Build" : "Xây"} · ${money(tl.cost)}</button>`);
   if (actions.sell != null) out.push(`<button class="mini" data-manage="${i}|Sell">${lang === "en" ? "Sell" : "Bán"} · +${money(actions.sell)}</button>`);
   if (actions.clear != null) out.push(`<button class="mini" data-manage="${i}|Clear">${lang === "en" ? "Sell all buildings" : "Bán hết công trình"} · +${money(actions.clear)}</button>`);
+  if (actions.sell_outright != null) out.push(`<button class="mini" data-manage="${i}|SellOutright">${lang === "en" ? "Sell whole property" : "Bán cả căn"} · +${money(actions.sell_outright)}</button>`);
   if (actions.mortgage != null) out.push(`<button class="mini" data-manage="${i}|Mortgage">${lang === "en" ? "Mortgage" : "Thế chấp"} · +${money(actions.mortgage)}</button>`);
   if (actions.redeem != null) out.push(`<button class="mini good" data-manage="${i}|Redeem">${lang === "en" ? "Unmortgage" : "Chuộc"} · ${money(actions.redeem)}</button>`);
   return out.join(" ");

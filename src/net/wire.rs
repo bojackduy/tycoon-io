@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::game::{Action, Event, Game, NAME_LIMIT, Rules, Seat};
 
 /// Bumped whenever a message changes shape; rooms refuse other versions.
-pub const PROTOCOL: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SeatState {

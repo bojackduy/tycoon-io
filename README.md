@@ -41,7 +41,7 @@ The game opens on a title screen: the TYCOON logo in the colour-group colours wi
 | Passing in an auction leaves it | On | **Pass and leave the auction** takes you out of that auction for good; the others carry on without asking you again. Classic rules ask again after every new bid |
 | Starting cash | $1,500 | $1,000 to $3,000 |
 
-You can mortgage, and sell buildings, at any point of your own turn, not only when you are in debt: click one of your squares and use **Mortgage** or **Sell house** on its deed, or open **▣ Property**. Both ask first, saying what you get and what it costs you (rent lost, the price to unmortgage). When you cannot afford a square or an upgrade, the turn offers **Mortgage to raise $…** directly. Long lines are shortened from the name, never from the amount.
+You can mortgage, and sell buildings, at any point of your own turn, not only when you are in debt: click one of your squares and use **Mortgage** or **Sell house** on its deed, or open **▣ Property**. Both ask first, saying what you get and what it costs you (rent lost, the price to unmortgage). A developed square can also be sold whole — land and buildings together — back to the bank for its mortgage value plus half the building costs, the total selling piece by piece would reach; the bare land goes back on the market for the next player to buy or bid for. When you cannot afford a square or an upgrade, the turn offers **Mortgage to raise $…** directly. Long lines are shortened from the name, never from the amount.
 
 ![Rules in the New game form](assets/terminal-rules.png)
 ![Landing on your own street offers an upgrade](assets/terminal-upgrade.png)
