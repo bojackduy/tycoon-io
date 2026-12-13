@@ -211,6 +211,29 @@ impl Fx {
         self.popups.pop_front();
     }
 
+    /// Enter during the GO pause: drop the salary pop-up and resume the
+    /// walk from GO instead of cancelling the whole move. True when the
+    /// pawn was paused, so the keypress is consumed here.
+    pub fn skip_go_pause(&mut self) -> bool {
+        if !self
+            .walk
+            .as_ref()
+            .is_some_and(|walk| walk.at_go_pause(self.now))
+        {
+            return false;
+        }
+        if matches!(self.popups.front(), Some(p) if p.kind == PopKind::Salary) {
+            self.popups.pop_front();
+        }
+        if let Some(walk) = &mut self.walk {
+            match walk.started.checked_sub(walk.pause_dur) {
+                Some(earlier) => walk.started = earlier,
+                None => walk.pause_dur = Duration::ZERO,
+            }
+        }
+        true
+    }
+
     /// Turns the game's events into pop-ups, merging repeats (a birthday
     /// collected from everyone is one pop-up).
     pub fn push_events(&mut self, game: &Game, events: Vec<Event>) {
@@ -608,6 +631,29 @@ mod tests {
         assert!(fx.walk.as_ref().unwrap().pause_at.is_none());
         fx.walk(0, 2, 39, false);
         assert!(fx.walk.as_ref().unwrap().pause_at.is_none());
+    }
+
+    #[test]
+    fn skipping_the_go_pause_resumes_walking_to_the_destination() {
+        let game = Game::new(default_settings().into_iter().take(2).collect());
+        let mut fx = Fx::new(&game);
+        fx.walk(0, 38, 2, false);
+        let go_begin = {
+            let walk = fx.walk.as_ref().unwrap();
+            let go = walk.pause_at.expect("pauses at GO");
+            walk.started + walk.hop_dur * go as u32
+        };
+        fx.now = go_begin + Duration::from_millis(100);
+        assert!(fx.skip_go_pause(), "the pause is skipped");
+        let walk = fx.walk.as_ref().expect("still walking");
+        assert!(!walk.at_go_pause(fx.now));
+        let held = 2.0 / (walk.path.len() - 1) as f32;
+        assert!(walk.progress(fx.now) > held, "moves on towards the tile");
+        assert!(!fx.skip_go_pause(), "no longer paused");
+        // Outside a pause nothing is consumed.
+        fx.walk(0, 0, 3, false);
+        fx.now = fx.walk.as_ref().unwrap().started;
+        assert!(!fx.skip_go_pause());
     }
 
     #[test]

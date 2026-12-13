@@ -693,8 +693,10 @@ impl Game {
         let locked = self.locked_tile(id, player);
         // Redeeming spends cash a pending auction or trade may rely on.
         let settle_phase = !matches!(self.phase, Phase::Auction(_) | Phase::Trade(_));
+        // Only this tile must be bare to mortgage it; houses standing on
+        // sibling tiles (or anywhere else) no longer block it.
         let mut assets = Assets {
-            mortgage: (!title.mortgaged && !locked && !self.improved_group(id, player))
+            mortgage: (!title.mortgaged && !locked && title.level() == 0)
                 .then_some(tile.mortgage()),
             redeem: (!in_debt
                 && settle_phase

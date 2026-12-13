@@ -618,6 +618,11 @@ impl App {
                     self.finish_roll();
                     return true;
                 }
+                // At the GO pause Enter only skips the pause (and its
+                // pop-up); the pawn still walks the remaining squares.
+                KeyCode::Enter if self.fx.skip_go_pause() => {
+                    return true;
+                }
                 KeyCode::Enter if self.walking() => {
                     self.fx.walk = None;
                     return true;

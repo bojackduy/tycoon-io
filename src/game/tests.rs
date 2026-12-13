@@ -535,9 +535,11 @@ fn landing_on_your_own_street_offers_one_upgrade_without_the_full_set() {
     assert_eq!(game.players[0].cash, START_CASH + 100 - 50);
     assert!(game.is_valid());
     assert_eq!(game.phase, Phase::End);
-    // A house on the street blocks mortgaging the rest of its set.
+    // Houses on sibling streets no longer block mortgaging a bare one.
     own(&mut game, 0, [8]);
-    assert!(game.assets(8, 0).mortgage.is_none());
+    assert_eq!(game.assets(8, 0).mortgage, Some(50));
+    manage(&mut game, 0, 8, AssetAction::Mortgage);
+    assert!(game.titles[8].mortgaged && game.is_valid());
 }
 
 #[test]
