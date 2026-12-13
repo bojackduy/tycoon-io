@@ -32,6 +32,7 @@ fn accent(kind: PopKind) -> Color {
         PopKind::Doubles => rgb(0x9b7be0),
         PopKind::Bankrupt => rgb(0x5a4a4a),
         PopKind::Won => rgb(0xf2c14e),
+        PopKind::Turn => rgb(0xf2c477),
     }
 }
 

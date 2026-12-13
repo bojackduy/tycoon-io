@@ -88,6 +88,8 @@ pub enum PopKind {
     Jackpot,
     Bankrupt,
     Won,
+    /// Announcing that a human must decide something now.
+    Turn,
 }
 
 impl PopKind {
@@ -104,6 +106,7 @@ impl PopKind {
             Self::Jackpot => Cue::Jackpot,
             Self::Bankrupt => Cue::Bankrupt,
             Self::Won => Cue::Win,
+            Self::Turn => Cue::Click,
         }
     }
 
@@ -163,6 +166,8 @@ pub struct Fx {
     hop: usize,
     /// Online, the seat this window plays (`Some(None)` only watches).
     pub online_seat: Option<Option<Seat>>,
+    /// The last human decision already announced by a pop-up.
+    turn_key: Option<(Seat, &'static str, u32, u8)>,
 }
 
 fn event_key(game: &Game) -> Option<(u32, Text, Text, usize)> {
@@ -192,6 +197,7 @@ impl Fx {
             sounds: vec![],
             hop: 0,
             online_seat: None,
+            turn_key: None,
         }
     }
 
@@ -331,6 +337,23 @@ impl Fx {
                 _ => {}
             }
         }
+        // A human decision gets announced once, with what it asks and
+        // the choices on offer, instead of leaving the player to hunt
+        // the screen for whose turn it is and what state they are in.
+        if let Some(tag) = phase_tag(&game.phase) {
+            let actor = game.actor();
+            let me = match self.online_seat {
+                Some(seat) => seat == Some(actor),
+                None => !game.players[actor].settings.bot,
+            };
+            let key = (actor, tag, game.turn_no, game.streak);
+            if self.turn_key != Some(key) {
+                self.turn_key = Some(key);
+                if me && self.popups.len() < 6 {
+                    self.popups.push_back(turn_popup(game, tag));
+                }
+            }
+        }
         if let Some(walk) = &self.walk {
             let hop = ((walk.path.len() - 1) as f32 * walk.progress(now)) as usize;
             if hop != self.hop && !walk.jump {
@@ -408,6 +431,68 @@ impl Fx {
                 Duration::ZERO
             },
         });
+    }
+}
+
+/// Decisions a human must be told about out loud, by the phase they ask in.
+fn phase_tag(phase: &Phase) -> Option<&'static str> {
+    match phase {
+        Phase::Roll => Some("roll"),
+        Phase::Jail => Some("jail"),
+        Phase::Purchase(_) => Some("purchase"),
+        Phase::Upgrade(_) => Some("upgrade"),
+        Phase::Debt(_) => Some("debt"),
+        Phase::Auction(_) => Some("auction"),
+        Phase::Trade(_) => Some("trade"),
+        Phase::Transfer { .. } => Some("transfer"),
+        _ => None,
+    }
+}
+
+/// The pop-up that opens a human decision: the state we are in, then
+/// every choice on offer with its price, so nothing has to be hunted for.
+fn turn_popup(game: &Game, tag: &'static str) -> Popup {
+    let decision = game.decision();
+    let headline = match tag {
+        "roll" if game.streak > 0 => bi!(tr!("TUNG TIẾP", "ROLL AGAIN")),
+        "roll" => bi!(tr!("LƯỢT CỦA BẠN", "YOUR TURN")),
+        "jail" => bi!(tr!("BẠN ĐANG Ở TRONG TÙ", "YOU ARE IN JAIL")),
+        "purchase" => bi!(tr!("ĐẤT CHƯA CÓ CHỦ", "UNOWNED PROPERTY")),
+        "upgrade" => bi!(tr!("ĐẤT CỦA BẠN", "YOUR PROPERTY")),
+        "debt" => bi!(tr!("MỘT KHOẢN NỢ CẦN TRẢ", "A DEBT TO SETTLE")),
+        "auction" => bi!(tr!("ĐẾN LƯỢT ĐẤU GIÁ CỦA BẠN", "YOUR BID")),
+        "trade" => bi!(tr!("CÓ GIAO DỊCH ĐẾN", "TRADE OFFER")),
+        _ => bi!(tr!("NHẬN ĐẤT THẾ CHẤP", "MORTGAGED PROPERTY")),
+    };
+    let mut body = decision.detail.clone();
+    if !decision.choices.is_empty() {
+        body.push('\n');
+        body.push_str(
+            &decision
+                .choices
+                .iter()
+                .map(|(label, _)| label.as_str())
+                .collect::<Vec<_>>()
+                .join(" · "),
+        );
+    }
+    let tile = match &game.phase {
+        Phase::Purchase(id) | Phase::Upgrade(id) | Phase::Transfer { tile: id, .. } => Some(*id),
+        _ => None,
+    };
+    Popup {
+        kind: PopKind::Turn,
+        seat: Some(game.actor()),
+        headline,
+        body: Text {
+            vi: body.clone(),
+            en: body,
+        },
+        amount: None,
+        card: None,
+        tile,
+        shown: None,
+        merge: None,
     }
 }
 
@@ -654,6 +739,42 @@ mod tests {
         fx.walk(0, 0, 3, false);
         fx.now = fx.walk.as_ref().unwrap().started;
         assert!(!fx.skip_go_pause());
+    }
+
+    #[test]
+    fn a_human_decision_is_announced_once_and_bots_are_not() {
+        let mut game = Game::new(default_settings().into_iter().take(2).collect());
+        game.players[0].jail = Some(1);
+        game.players[0].pos = 10;
+        game.phase = Phase::Jail;
+        let mut fx = Fx::new(&game);
+        fx.tick(&game, true);
+        let turn: Vec<_> = fx
+            .popups
+            .iter()
+            .filter(|p| p.kind == PopKind::Turn)
+            .collect();
+        assert_eq!(turn.len(), 1, "the jail decision is announced");
+        assert!(
+            turn[0].body.en.contains("tries left"),
+            "state is spelled out: {}",
+            turn[0].body.en
+        );
+        assert!(
+            turn[0].body.en.contains("Pay $50"),
+            "and so are the choices: {}",
+            turn[0].body.en
+        );
+        let announced = fx.popups.len();
+        fx.tick(&game, true);
+        assert_eq!(fx.popups.len(), announced, "not announced twice");
+        // The bot's turn is never announced.
+        fx.popups.clear();
+        fx.turn_key = None;
+        game.turn = 1;
+        game.phase = Phase::Roll;
+        fx.tick(&game, true);
+        assert!(fx.popups.iter().all(|p| p.kind != PopKind::Turn));
     }
 
     #[test]
